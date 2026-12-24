@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>کۆگای تەلارسازی | Arch Store</title>
+  <title>کەرەستەکانی ئەندازیاری</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Naskh+Arabic:wght@400;600;700&family=IBM+Plex+Mono:wght@500;700&display=swap" rel="stylesheet">
@@ -28,7 +28,7 @@
     }
     header.show { display: flex; }
     .brand { display: flex; align-items: center; gap: 10px; }
-    .brand-sub { color: var(--muted); font-size: .78rem; font-family: "IBM Plex Mono", monospace; }
+    .brand-sub { color: var(--muted); font-size: .76rem; font-family: "IBM Plex Mono", monospace; }
     button, input, textarea {
       font-family: inherit; border-radius: 10px; border: 1px solid var(--border);
       background: var(--panel-2); color: var(--text); padding: 10px 12px; font-size: .92rem;
@@ -42,13 +42,14 @@
     main { max-width: 1140px; margin: 20px auto; padding: 0 16px 120px; }
     .gate { min-height: calc(100vh - 80px); display: flex; align-items: center; justify-content: center; }
     .gate-box {
-      width: min(460px, 100%); background: var(--panel); border: 1px solid var(--border);
+      width: min(440px, 100%); background: var(--panel); border: 1px solid var(--border);
       border-radius: 22px; padding: 28px 22px; display: flex; flex-direction: column; gap: 14px; text-align: center;
     }
-    .gate-btn { padding: 16px; border-radius: 16px; font-size: 1.05rem; display: flex; flex-direction: column; gap: 4px; }
+    .gate-btn { padding: 15px; border-radius: 16px; font-size: 1.02rem; display: flex; flex-direction: column; gap: 3px; }
     .section { display: none; }
     .section.active { display: block; }
-    .admin-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 18px; }
+    .admin-tabs, .auth-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 14px; }
+    .auth-tabs { grid-template-columns: 1fr 1fr; }
     .admin-tab-panel { display: none; }
     .admin-tab-panel.active { display: block; }
     .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; }
@@ -56,7 +57,12 @@
       background: var(--panel); border: 1px solid var(--border); border-radius: 16px; padding: 16px;
       display: flex; flex-direction: column; gap: 12px;
     }
-    .panel { max-width: 640px; margin: 0 auto; }
+    .panel { max-width: 480px; margin: 0 auto; }
+    .pass-wrap { position: relative; display: flex; align-items: center; }
+    .pass-wrap input { width: 100%; padding-left: 44px; }
+    .eye-btn {
+      position: absolute; left: 6px; background: transparent; border: none; padding: 6px 8px; font-size: 1rem;
+    }
     .prod-img { width: 100%; height: 180px; object-fit: cover; border-radius: 12px; background: var(--panel-2); }
     .price { font-family: "IBM Plex Mono", monospace; color: var(--accent-2); font-weight: 700; }
     .muted { color: var(--muted); font-size: .88rem; }
@@ -77,10 +83,7 @@
       background: var(--panel-2); border: 1px solid var(--border); border-radius: 14px;
       padding: 12px; display: flex; align-items: center; gap: 10px;
     }
-    .dot {
-      width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--muted);
-      flex-shrink: 0; background: transparent;
-    }
+    .dot { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--muted); flex-shrink: 0; }
     .step-item.done { border-color: var(--ok); background: rgba(16,185,129,.12); }
     .step-item.done .dot { border-color: var(--ok); background: var(--ok); }
     .orders-stack { display: flex; flex-direction: column; gap: 14px; }
@@ -124,17 +127,17 @@
 <body>
   <header id="mainHeader">
     <div class="brand">
-      <svg width="36" height="36" viewBox="0 0 48 48" fill="none">
-        <rect x="3" y="3" width="42" height="42" rx="10" stroke="#f59e0b" stroke-width="2.2"/>
-        <path d="M12 36L24 11L36 36" stroke="#eef2f6" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
-        <path d="M16.5 27H31.5" stroke="#f59e0b" stroke-width="2.2" stroke-linecap="round"/>
+      <svg width="38" height="38" viewBox="0 0 48 48" fill="none">
+        <rect x="4" y="4" width="40" height="40" rx="12" fill="#1d2631" stroke="#f59e0b" stroke-width="2"/>
+        <circle cx="24" cy="14" r="3" fill="#f59e0b"/>
+        <path d="M24 17L14 38M24 17L34 38M17 31H31" stroke="#eef2f6" stroke-width="2.4" stroke-linecap="round"/>
       </svg>
       <div>
-        <div id="headerTitle" style="font-weight:700;">کۆگای تەلارسازی</div>
-        <div class="brand-sub">ARCH-TOOLS // KURDISTAN</div>
+        <div id="headerTitle" style="font-weight:700;">کەرەستەکانی ئەندازیاری</div>
+        <div class="brand-sub">ENGINEERING TOOLS</div>
       </div>
     </div>
-    <button id="headerLogoutBtn" class="danger" style="display:none;" onclick="ownerLogout()">چوونەدەرەوە</button>
+    <button id="headerLogoutBtn" class="danger" style="display:none;" onclick="logoutAll()">چوونەدەرەوە</button>
   </header>
 
   <main>
@@ -142,25 +145,51 @@
 
     <section id="roleGate" class="gate">
       <div class="gate-box">
-        <svg width="56" height="56" viewBox="0 0 48 48" fill="none" style="margin:0 auto;">
-          <rect x="3" y="3" width="42" height="42" rx="10" stroke="#f59e0b" stroke-width="2.2"/>
-          <path d="M12 36L24 11L36 36" stroke="#eef2f6" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
-          <path d="M16.5 27H31.5" stroke="#f59e0b" stroke-width="2.2" stroke-linecap="round"/>
+        <svg width="64" height="64" viewBox="0 0 48 48" fill="none" style="margin:0 auto;">
+          <rect x="4" y="4" width="40" height="40" rx="12" fill="#1d2631" stroke="#f59e0b" stroke-width="2"/>
+          <circle cx="24" cy="14" r="3" fill="#f59e0b"/>
+          <path d="M24 17L14 38M24 17L34 38M17 31H31" stroke="#eef2f6" stroke-width="2.4" stroke-linecap="round"/>
         </svg>
-        <h2 style="margin:0;">کۆگای تەلارسازی</h2>
-        <button class="primary gate-btn" onclick="enterAsCustomer()">
+        <h2 style="margin:0;">کەرەستەکانی ئەندازیاری</h2>
+        <button class="primary gate-btn" onclick="enterCustomerAuth()">
           <span>وەک کڕیار داخڵ دەبیت</span>
-          <span style="font-size:.82rem; font-weight:400;">بینینی کەرەستەکان و داواکردن</span>
+          <span style="font-size:.82rem; font-weight:400;">دروستکردنی هەژمار و چوونەژوورەوە</span>
         </button>
-        <button class="gate-btn" onclick="enterAsOwner()">
+        <button class="gate-btn" onclick="enterOwnerAuth()">
           <span>وەک بەڕێوەبەر داخڵ دەبیت</span>
           <span class="muted" style="font-size:.82rem; font-weight:400;">تەنها بۆ خاوەنی سەرەکی</span>
         </button>
       </div>
     </section>
 
+    <section id="customerAuth" class="section">
+      <div class="panel">
+        <div class="auth-tabs">
+          <button id="ctab-login" class="active-tab" onclick="switchCustomerAuthTab('login')">چوونە ژوورەوە</button>
+          <button id="ctab-register" onclick="switchCustomerAuthTab('register')">درووستکردنی هەژمار</button>
+        </div>
+
+        <div id="cpanel-login" style="display:flex; flex-direction:column; gap:10px;">
+          <input id="custLoginEmail" type="email" placeholder="ئیمەیڵ" />
+          <div class="pass-wrap">
+            <input id="custLoginPass" type="password" placeholder="پاسۆرد" />
+            <button type="button" class="eye-btn" onclick="togglePass('custLoginPass', this)">👁️</button>
+          </div>
+          <button class="primary" onclick="customerLogin()">چوونە ژوورەوە</button>
+        </div>
+
+        <div id="cpanel-register" style="display:none; flex-direction:column; gap:10px;">
+          <input id="custRegEmail" type="email" placeholder="ئیمەیڵ" />
+          <div class="pass-wrap">
+            <input id="custRegPass" type="password" placeholder="پاسۆرد (لانیکەم ٦ پیت)" />
+            <button type="button" class="eye-btn" onclick="togglePass('custRegPass', this)">👁️</button>
+          </div>
+          <button class="primary" onclick="customerRegister()">درووستکردنی هەژمار</button>
+        </div>
+      </div>
+    </section>
+
     <section id="shop" class="section">
-      <!-- دوو بازنەی دۆخی داواکاری کڕیار -->
       <div id="customerTracker" class="tracker-card">
         <div class="row" style="justify-content:space-between;">
           <strong>دۆخی داواکارییەکەت</strong>
@@ -187,10 +216,13 @@
       <div id="ownerLoginBox" class="panel">
         <h2 style="margin:0;">چوونەژوورەوەی بەڕێوەبەر</h2>
         <input id="ownerEmail" type="email" autocomplete="username" placeholder="ئیمەیڵ" />
-        <input id="ownerPass" type="password" autocomplete="current-password" placeholder="پاسۆرد" />
+        <div class="pass-wrap">
+          <input id="ownerPass" type="password" autocomplete="current-password" placeholder="پاسۆرد" />
+          <button type="button" class="eye-btn" onclick="togglePass('ownerPass', this)">👁️</button>
+        </div>
         <div class="row">
-          <button class="primary" onclick="ownerLogin()">چوونەژوورەوە</button>
-          <button onclick="sendVerifyEmail()">ناردنی ڤێریفای</button>
+          <button class="primary" style="flex:1;" onclick="ownerLogin()">چوونەژوورەوە</button>
+          <button onclick="ownerForgotPassword()">فۆڕگێت پاسۆرد</button>
         </div>
       </div>
 
@@ -216,7 +248,6 @@
           </div>
         </div>
 
-        <!-- لیستی داواکراوەکان بە شێوەی کارتی دانە لە دوای دانە -->
         <div id="admin-tab-orders" class="admin-tab-panel">
           <div class="row" style="justify-content:space-between; margin-bottom:12px;">
             <h3 style="margin:0;">لیستی داواکراوەکان</h3>
@@ -266,10 +297,10 @@
       </div>
       <input id="buyerAddress" placeholder="لینکی ماپ یان ناونیشانی دەستی..." />
       <div id="locationStatus" class="muted"></div>
+      <label>ناوی کڕیار *</label>
+      <input id="buyerName" required placeholder="ناوی سیانی (مەرجە)" />
       <label>ژمارە مۆبایل *</label>
       <input id="buyerPhone" type="tel" required placeholder="0770..." />
-      <label>ناوی کڕیار (ئارەزوومەندانە)</label>
-      <input id="buyerName" placeholder="ناو" />
       <label>تێبینی (ئارەزوومەندانە)</label>
       <textarea id="orderNote" rows="2" placeholder="ئەگەر تێبینیت هەیە بینووسە..."></textarea>
       <button class="primary" onclick="submitOrder()">ناردنی داواکاری</button>
@@ -278,12 +309,18 @@
 
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-    import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged, sendEmailVerification } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-    import { getFirestore, collection, getDocs, getDoc, addDoc, updateDoc, deleteDoc, doc, query, orderBy, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+    import {
+      getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword,
+      signOut, onAuthStateChanged, sendEmailVerification, sendPasswordResetEmail
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import {
+      getFirestore, collection, getDocs, addDoc, updateDoc, deleteDoc,
+      doc, query, where, orderBy, serverTimestamp
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
     const OWNER_EMAIL = "anasyuns1212@gmail.com";
     const FALLBACK_IMG = "data:image/svg+xml;utf8," + encodeURIComponent(
-      `<svg xmlns="http://www.w3.org/2000/svg" width="400" height="240"><rect width="400" height="240" fill="#1d2631"/><path d="M120 180L200 60L280 180" stroke="#f59e0b" stroke-width="4" fill="none"/></svg>`
+      `<svg xmlns="http://www.w3.org/2000/svg" width="400" height="240"><rect width="400" height="240" fill="#1d2631"/><circle cx="200" cy="70" r="14" fill="#f59e0b"/><path d="M200 84L140 190M200 84L260 190M156 156H244" stroke="#eef2f6" stroke-width="6"/></svg>`
     );
 
     const firebaseConfig = {
@@ -304,13 +341,27 @@
     let cart = {};
     let locationLink = "";
     let uploadedImageData = "";
-    let currentMode = "gate";
+    let currentView = "gate";
 
     const isVerifiedOwner = (user) =>
       Boolean(user && user.email && user.email.trim().toLowerCase() === OWNER_EMAIL && user.emailVerified === true);
 
     const setMsg = (text, type = "ok") => {
       document.getElementById("statusMsg").innerHTML = `<div class="msg ${type}">${text}</div>`;
+    };
+
+    window.togglePass = (inputId, btn) => {
+      const inp = document.getElementById(inputId);
+      const isPass = inp.type === "password";
+      inp.type = isPass ? "text" : "password";
+      btn.textContent = isPass ? "🙈" : "👁️";
+    };
+
+    window.switchCustomerAuthTab = (tab) => {
+      document.getElementById("ctab-login").classList.toggle("active-tab", tab === "login");
+      document.getElementById("ctab-register").classList.toggle("active-tab", tab === "register");
+      document.getElementById("cpanel-login").style.display = tab === "login" ? "flex" : "none";
+      document.getElementById("cpanel-register").style.display = tab === "register" ? "flex" : "none";
     };
 
     window.switchAdminTab = (tabName) => {
@@ -320,62 +371,119 @@
       document.getElementById("admin-tab-" + tabName)?.classList.add("active");
     };
 
-    function applyModeUI() {
-      const ownerOk = isVerifiedOwner(auth.currentUser);
-      document.getElementById("roleGate").style.display = currentMode === "gate" ? "flex" : "none";
-      document.getElementById("shop").classList.toggle("active", currentMode === "customer");
-      document.getElementById("owner").classList.toggle("active", currentMode === "owner");
-      document.getElementById("mainHeader").classList.toggle("show", currentMode !== "gate");
-      document.getElementById("headerTitle").textContent = currentMode === "owner" ? "پانێڵی بەڕێوەبەر" : "کۆگای تەلارسازی";
+    function applyUI() {
+      const u = auth.currentUser;
+      const ownerOk = isVerifiedOwner(u);
+      const custOk = Boolean(u && !ownerOk);
+
+      document.getElementById("roleGate").style.display = currentView === "gate" ? "flex" : "none";
+      document.getElementById("customerAuth").classList.toggle("active", currentView === "customerAuth");
+      document.getElementById("shop").classList.toggle("active", currentView === "shop" && custOk);
+      document.getElementById("owner").classList.toggle("active", currentView === "owner");
+
+      document.getElementById("mainHeader").classList.toggle("show", currentView !== "gate");
+      document.getElementById("headerTitle").textContent =
+        currentView === "owner" ? "پانێڵی بەڕێوەبەر" : "کەرەستەکانی ئەندازیاری";
+
       document.getElementById("ownerLoginBox").style.display = ownerOk ? "none" : "block";
       document.getElementById("ownerDashboard").style.display = ownerOk ? "block" : "none";
-      document.getElementById("headerLogoutBtn").style.display = ownerOk ? "inline-block" : "none";
+      document.getElementById("headerLogoutBtn").style.display = (ownerOk || custOk) ? "inline-block" : "none";
       updateCartBar();
     }
 
-    window.enterAsCustomer = () => {
-      currentMode = "customer";
-      applyModeUI();
-      loadProducts();
-      refreshTrackedOrder();
+    window.enterCustomerAuth = () => {
+      currentView = auth.currentUser && !isVerifiedOwner(auth.currentUser) ? "shop" : "customerAuth";
+      applyUI();
+      if (currentView === "shop") { loadProducts(); refreshTrackedOrder(); }
     };
-    window.enterAsOwner = () => { currentMode = "owner"; applyModeUI(); };
+
+    window.enterOwnerAuth = () => {
+      currentView = "owner";
+      applyUI();
+    };
+
+    window.customerRegister = async () => {
+      const email = document.getElementById("custRegEmail").value.trim();
+      const pass = document.getElementById("custRegPass").value;
+      if (!email || pass.length < 6) return setMsg("ئیمەیڵ و پاسۆردی لانیکەم ٦ پیت بنووسە.", "err");
+      try {
+        await createUserWithEmailAndPassword(auth, email, pass);
+        setMsg("هەژمارەکەت دروست کرا و ڕاستەوخۆ چوویتە ژوورەوە.");
+      } catch (e) { setMsg("هەڵە لە دروستکردنی هەژمار: " + e.message, "err"); }
+    };
+
+    window.customerLogin = async () => {
+      const email = document.getElementById("custLoginEmail").value.trim();
+      const pass = document.getElementById("custLoginPass").value;
+      if (!email || !pass) return setMsg("ئیمەیڵ و پاسۆرد بنووسە.", "err");
+      try {
+        await signInWithEmailAndPassword(auth, email, pass);
+        setMsg("بەخێربێیت.");
+      } catch (e) { setMsg("هەڵە لە چوونەژوورەوە: " + e.message, "err"); }
+    };
+
+    window.ownerLogin = async () => {
+      const email = document.getElementById("ownerEmail").value.trim().toLowerCase();
+      const pass = document.getElementById("ownerPass").value;
+      if (email !== OWNER_EMAIL) return setMsg("ناتوانیت داخڵ ببیت، تۆ بەڕێوەبەر نیت.", "err");
+      try {
+        const cred = await signInWithEmailAndPassword(auth, email, pass);
+        await cred.user.reload();
+        if (!cred.user.emailVerified) {
+          await sendEmailVerification(cred.user);
+          await signOut(auth);
+          return setMsg("لینکی ڤێریفای بۆ Gmail نێردرا؛ سەرەتا ڤێریفای بکە و پاشان بچۆ ژوورەوە.", "err");
+        }
+        setMsg("بەخێربێیت بەڕێوەبەر.");
+      } catch {
+        setMsg("ناتوانیت داخڵ ببیت، تۆ بەڕێوەبەر نیت.", "err");
+      }
+    };
+
+    window.ownerForgotPassword = async () => {
+      const email = (document.getElementById("ownerEmail").value.trim().toLowerCase()) || OWNER_EMAIL;
+      if (email !== OWNER_EMAIL) return setMsg("ناتوانیت داخڵ ببیت، تۆ بەڕێوەبەر نیت.", "err");
+      try {
+        await sendPasswordResetEmail(auth, email);
+        setMsg("لینکی گۆڕینی پاسۆرد بۆ Gmail نێردرا.");
+      } catch (e) { setMsg("هەڵە: " + e.message, "err"); }
+    };
+
+    window.logoutAll = async () => {
+      await signOut(auth);
+      currentView = "gate";
+      setMsg("چوویتە دەرەوە.");
+      applyUI();
+    };
 
     function renderTracker(data) {
       const box = document.getElementById("customerTracker");
       if (!data) { box.classList.remove("show"); return; }
       box.classList.add("show");
-      const step1 = document.getElementById("stepApproved");
-      const step2 = document.getElementById("stepDelivered");
-      step1.classList.toggle("done", Boolean(data.approved));
-      step1.querySelector("span:last-child").textContent = data.approved
+      const s1 = document.getElementById("stepApproved");
+      const s2 = document.getElementById("stepDelivered");
+      s1.classList.toggle("done", Boolean(data.approved));
+      s1.querySelector("span:last-child").textContent = data.approved
         ? "پەسەندکراوە؛ لە ماوەیەکی کەم دەگاتە دەستت"
         : "داواکاریەکەت لە پەسەندکردن دایە";
-
-      step2.classList.toggle("done", Boolean(data.delivered));
-      step2.querySelector("span:last-child").textContent = data.delivered
+      s2.classList.toggle("done", Boolean(data.delivered));
+      s2.querySelector("span:last-child").textContent = data.delivered
         ? "داواکاریەکە ڕادەست کرا"
         : "داواکاریەکەت ڕادەست کرا";
-
       const msgEl = document.getElementById("ownerMessageBox");
-      if (data.ownerMessage) {
-        msgEl.textContent = data.ownerMessage;
-        msgEl.style.display = "block";
-      } else {
-        msgEl.style.display = "none";
-      }
+      if (data.ownerMessage) { msgEl.textContent = data.ownerMessage; msgEl.style.display = "block"; }
+      else msgEl.style.display = "none";
     }
 
     window.refreshTrackedOrder = async () => {
-      const lastId = localStorage.getItem("lastOrderId");
-      if (!lastId) return renderTracker(null);
+      const u = auth.currentUser;
+      if (!u) return renderTracker(null);
       try {
-        const snap = await getDoc(doc(db, "orders", lastId));
-        if (!snap.exists()) return renderTracker(null);
-        renderTracker(snap.data());
-      } catch {
-        renderTracker({ approved: false, delivered: false, ownerMessage: "" });
-      }
+        const snap = await getDocs(query(collection(db, "orders"), where("buyerUid", "==", u.uid)));
+        if (snap.empty) return renderTracker(null);
+        const docs = snap.docs.map(d => d.data()).sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
+        renderTracker(docs[0]);
+      } catch { renderTracker(null); }
     };
 
     function getCartEntries() {
@@ -390,7 +498,7 @@
       const totalQty = entries.reduce((s, x) => s + x.qty, 0);
       const totalPrice = entries.reduce((s, x) => s + Number(x.p.price || 0) * x.qty, 0);
       const bar = document.getElementById("cartBar");
-      const show = currentMode === "customer" && totalQty > 0;
+      const show = currentView === "shop" && totalQty > 0;
       bar.classList.toggle("show", show);
       if (show) {
         document.getElementById("cartCountText").textContent = `${totalQty} دانە`;
@@ -426,14 +534,12 @@
       st.textContent = "خەریکی وەرگرتنی لۆکەیشنە...";
       navigator.geolocation.getCurrentPosition(
         (pos) => {
-          const { latitude, longitude } = pos.coords;
-          locationLink = `https://www.google.com/maps?q=${latitude},${longitude}`;
+          locationLink = `https://www.google.com/maps?q=${pos.coords.latitude},${pos.coords.longitude}`;
           document.getElementById("buyerAddress").value = locationLink;
-          linkEl.href = locationLink;
-          linkEl.style.display = "inline-block";
+          linkEl.href = locationLink; linkEl.style.display = "inline-block";
           st.textContent = "لۆکەیشنی گۆگڵ ماپ دانرا.";
         },
-        (err) => { st.textContent = `هەڵەی لۆکەیشن (${err.code}): GPS و مۆڵەت چالاک بکە یان ناونیشان بنووسە.`; },
+        (err) => { st.textContent = `هەڵەی لۆکەیشن (${err.code}).`; },
         { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 }
       );
     };
@@ -451,11 +557,9 @@
             canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
             resolve(canvas.toDataURL("image/jpeg", 0.72));
           };
-          img.onerror = reject;
-          img.src = reader.result;
+          img.onerror = reject; img.src = reader.result;
         };
-        reader.onerror = reject;
-        reader.readAsDataURL(file);
+        reader.onerror = reject; reader.readAsDataURL(file);
       });
     }
 
@@ -465,8 +569,7 @@
       try {
         uploadedImageData = await compressImageFile(file);
         const prev = document.getElementById("prodImagePreview");
-        prev.src = uploadedImageData;
-        prev.style.display = "block";
+        prev.src = uploadedImageData; prev.style.display = "block";
       } catch { setMsg("نەتوانرا وێنەکە بکرێتەوە.", "err"); }
     };
 
@@ -504,67 +607,38 @@
       try {
         const snap = await getDocs(collection(db, "products"));
         productsCache = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-        renderProducts();
-        updateCartBar();
-      } catch (e) { setMsg("هەڵە لە بارکردنی کەرەستەکان: " + e.message, "err"); }
-    };
-
-    window.submitOrder = async () => {
-      const entries = getCartEntries();
-      const buyerPhone = document.getElementById("buyerPhone").value.trim();
-      const buyerAddress = document.getElementById("buyerAddress").value.trim();
-      const buyerName = document.getElementById("buyerName").value.trim();
-      const note = document.getElementById("orderNote").value.trim();
-      if (!entries.length) return setMsg("کەرەستەیەک هەڵبژێرە.", "err");
-      if (buyerPhone.length < 7) return setMsg("ژمارە مۆبایل مەرجە بۆ ناردنی داواکاری.", "err");
-      const itemText = entries.map(x => `${x.p.name} × ${x.qty}`).join(" | ");
-      const total = entries.reduce((s, x) => s + Number(x.p.price || 0) * x.qty, 0);
-      try {
-        const ref = await addDoc(collection(db, "orders"), {
-          buyerName, buyerPhone, address: buyerAddress || locationLink || "",
-          item: `${itemText} (${total.toLocaleString()} IQD)`, note,
-          approved: false, delivered: false, ownerMessage: "",
-          createdAt: serverTimestamp()
-        });
-        localStorage.setItem("lastOrderId", ref.id);
-        closeOrderModal();
-        clearCart();
-        ["buyerPhone", "buyerAddress", "buyerName", "orderNote"].forEach(id => document.getElementById(id).value = "");
-        document.getElementById("locationStatus").textContent = "";
-        document.getElementById("openMapLink").style.display = "none";
-        renderTracker({ approved: false, delivered: false, ownerMessage: "" });
-        setMsg("داواکارییەکەت بە سەرکەوتوویی نێردرا.");
-      } catch (e) { setMsg("ناردنی داواکاری سەرکەوتوو نەبوو: " + e.message, "err"); }
-    };
-
-    window.ownerLogin = async () => {
-      const email = document.getElementById("ownerEmail").value.trim().toLowerCase();
-      const pass = document.getElementById("ownerPass").value;
-      if (email !== OWNER_EMAIL) return setMsg("ئەم ئەکاونتە ڕێگەپێدراو نییە.", "err");
-      try {
-        const cred = await signInWithEmailAndPassword(auth, email, pass);
-        await cred.user.reload();
-        if (!cred.user.emailVerified) {
-          await signOut(auth);
-          return setMsg("سەرەتا ئیمەیڵەکەت لە Gmail ڤێریفای بکە.", "err");
-        }
-        setMsg("بەخێربێیت بەڕێوەبەر.");
-      } catch (e) { setMsg("هەڵە لە چوونەژوورەوە: " + e.message, "err"); }
-    };
-
-    window.sendVerifyEmail = async () => {
-      const email = document.getElementById("ownerEmail").value.trim().toLowerCase();
-      const pass = document.getElementById("ownerPass").value;
-      if (email !== OWNER_EMAIL || !pass) return setMsg("ئیمەیڵ و پاسۆردی خاوەن بنووسە.", "err");
-      try {
-        const cred = await signInWithEmailAndPassword(auth, email, pass);
-        await sendEmailVerification(cred.user);
-        await signOut(auth);
-        setMsg("لینکی ڤێریفای بۆ Gmail نێردرا.");
+        renderProducts(); updateCartBar();
       } catch (e) { setMsg("هەڵە: " + e.message, "err"); }
     };
 
-    window.ownerLogout = async () => { await signOut(auth); currentMode = "gate"; setMsg("چوویتە دەرەوە."); applyModeUI(); };
+    window.submitOrder = async () => {
+      const u = auth.currentUser;
+      if (!u) return setMsg("سەرەتا بچۆ ژوورەوە.", "err");
+      const entries = getCartEntries();
+      const buyerName = document.getElementById("buyerName").value.trim();
+      const buyerPhone = document.getElementById("buyerPhone").value.trim();
+      const buyerAddress = document.getElementById("buyerAddress").value.trim();
+      const note = document.getElementById("orderNote").value.trim();
+      if (!entries.length) return setMsg("کەرەستەیەک هەڵبژێرە.", "err");
+      if (!buyerName) return setMsg("ناوی کڕیار مەرجە و دەبێت بنووسرێت.", "err");
+      if (buyerPhone.length < 7) return setMsg("ژمارە مۆبایل مەرجە.", "err");
+      const itemText = entries.map(x => `${x.p.name} × ${x.qty}`).join(" | ");
+      const total = entries.reduce((s, x) => s + Number(x.p.price || 0) * x.qty, 0);
+      try {
+        await addDoc(collection(db, "orders"), {
+          buyerUid: u.uid, buyerEmail: u.email || "",
+          buyerName, buyerPhone, address: buyerAddress || locationLink || "",
+          item: `${itemText} (${total.toLocaleString()} IQD)`, note,
+          approved: false, delivered: false, ownerMessage: "", createdAt: serverTimestamp()
+        });
+        closeOrderModal(); clearCart();
+        ["buyerPhone", "buyerAddress", "buyerName", "orderNote"].forEach(id => document.getElementById(id).value = "");
+        document.getElementById("locationStatus").textContent = "";
+        document.getElementById("openMapLink").style.display = "none";
+        await refreshTrackedOrder();
+        setMsg("داواکارییەکەت بە سەرکەوتوویی نێردرا.");
+      } catch (e) { setMsg("ناردنی داواکاری سەرکەوتوو نەبوو: " + e.message, "err"); }
+    };
 
     window.addProduct = async () => {
       if (!isVerifiedOwner(auth.currentUser)) return setMsg("دەسەڵات نییە.", "err");
@@ -576,43 +650,33 @@
         await addDoc(collection(db, "products"), { name, price, imageUrl: uploadedImageData, description });
         ["prodName", "prodPrice", "prodDesc", "prodImageFile"].forEach(id => document.getElementById(id).value = "");
         uploadedImageData = "";
-        const prev = document.getElementById("prodImagePreview");
-        prev.src = ""; prev.style.display = "none";
-        setMsg("کەرەستەکە زیاد کرا.");
-        await loadProducts();
-      } catch (e) { setMsg("هەڵە لە زیادکردن: " + e.message, "err"); }
+        const prev = document.getElementById("prodImagePreview"); prev.src = ""; prev.style.display = "none";
+        setMsg("کەرەستەکە زیاد کرا."); await loadProducts();
+      } catch (e) { setMsg("هەڵە: " + e.message, "err"); }
     };
 
     window.deleteProduct = async (id) => {
-      if (!isVerifiedOwner(auth.currentUser)) return setMsg("دەسەڵات نییە.", "err");
-      try { await deleteDoc(doc(db, "products", id)); delete cart[id]; setMsg("کەرەستەکە سڕایەوە."); await loadProducts(); }
-      catch (e) { setMsg("هەڵە: " + e.message, "err"); }
+      if (!isVerifiedOwner(auth.currentUser)) return;
+      await deleteDoc(doc(db, "products", id)); delete cart[id]; await loadProducts();
     };
 
     window.approveOrderWithMessage = async (id) => {
-      if (!isVerifiedOwner(auth.currentUser)) return setMsg("دەسەڵات نییە.", "err");
-      const input = document.getElementById("msg-" + id);
-      const text = (input?.value || "").trim() || "پەسەندکراوە؛ لە ماوەیەکی کەم دەگاتە دەستت. وەرە ئەو شوێنە بۆ وەرگرتنی داواکارییەکەت.";
-      try {
-        await updateDoc(doc(db, "orders", id), { approved: true, ownerMessage: text });
-        setMsg("داواکاری پەسەند کرا و مەسج نێردرا.");
-        await loadOrders();
-      } catch (e) { setMsg("هەڵە: " + e.message, "err"); }
+      if (!isVerifiedOwner(auth.currentUser)) return;
+      const text = (document.getElementById("msg-" + id)?.value || "").trim() ||
+        "پەسەندکراوە؛ لە ماوەیەکی کەم دەگاتە دەستت. وەرە ئەو شوێنە بۆ وەرگرتنی داواکارییەکەت.";
+      await updateDoc(doc(db, "orders", id), { approved: true, ownerMessage: text });
+      setMsg("پەسەند کرا و مەسج نێردرا."); await loadOrders();
     };
 
     window.markOrderDelivered = async (id) => {
-      if (!isVerifiedOwner(auth.currentUser)) return setMsg("دەسەڵات نییە.", "err");
-      try {
-        await updateDoc(doc(db, "orders", id), { delivered: true });
-        setMsg("داواکاری وەک ڕادەست کراو تۆمار کرا.");
-        await loadOrders();
-      } catch (e) { setMsg("هەڵە: " + e.message, "err"); }
+      if (!isVerifiedOwner(auth.currentUser)) return;
+      await updateDoc(doc(db, "orders", id), { delivered: true });
+      setMsg("ڕادەست کرا."); await loadOrders();
     };
 
     window.deleteOrder = async (id) => {
-      if (!isVerifiedOwner(auth.currentUser)) return setMsg("دەسەڵات نییە.", "err");
-      try { await deleteDoc(doc(db, "orders", id)); setMsg("داواکارییەکە سڕایەوە."); await loadOrders(); }
-      catch (e) { setMsg("هەڵە: " + e.message, "err"); }
+      if (!isVerifiedOwner(auth.currentUser)) return;
+      await deleteDoc(doc(db, "orders", id)); await loadOrders();
     };
 
     window.loadOrders = async () => {
@@ -625,50 +689,55 @@
               const o = d.data();
               const dt = o.createdAt?.toDate ? o.createdAt.toDate().toLocaleString("ku") : "-";
               const addr = o.address
-                ? (o.address.startsWith("http") ? `<a href="${o.address}" target="_blank" style="color:#f59e0b;">کردنەوەی گۆگڵ ماپ</a>` : o.address)
+                ? (o.address.startsWith("http") ? `<a href="${o.address}" target="_blank" style="color:#f59e0b;">گۆگڵ ماپ</a>` : o.address)
                 : "-";
-              const statusBadge = o.delivered
-                ? `<span class="badge ok">ڕادەست کرا</span>`
+              const badge = o.delivered ? `<span class="badge ok">ڕادەست کرا</span>`
                 : (o.approved ? `<span class="badge ok">پەسەندکراوە</span>` : `<span class="badge">چاوەڕوان</span>`);
               return `
                 <div class="order-card">
-                  <div class="row" style="justify-content:space-between;">
-                    <strong>${o.buyerName || "کڕیار"} — ${o.buyerPhone || ""}</strong>
-                    ${statusBadge}
-                  </div>
+                  <div class="row" style="justify-content:space-between;"><strong>${o.buyerName} — ${o.buyerPhone}</strong>${badge}</div>
                   <div><strong>داواکاری:</strong> ${o.item || ""}</div>
-                  <div><strong>لۆکەیشن / ناونیشان:</strong> ${addr}</div>
+                  <div><strong>لۆکەیشن:</strong> ${addr}</div>
                   <div class="muted"><strong>تێبینی:</strong> ${o.note || "-"} | <strong>کات:</strong> ${dt}</div>
                   <input id="msg-${d.id}" value="${(o.ownerMessage || "").replace(/"/g, "&quot;")}" placeholder="مەسج بۆ کڕیار: وەرە ئەو شوێنە بۆ وەرگرتنی داواکارییەکەت..." />
                   <div class="row">
-                    <button class="ok-btn" onclick="approveOrderWithMessage('${d.id}')">پەسەندکردن و ناردنی مەسج</button>
+                    <button class="ok-btn" onclick="approveOrderWithMessage('${d.id}')">پەسەندکردن و مەسج</button>
                     <button class="primary" onclick="markOrderDelivered('${d.id}')">ڕادەست کرا</button>
                     <button class="danger" onclick="deleteOrder('${d.id}')">سڕینەوە</button>
                   </div>
-                </div>
-              `;
+                </div>`;
             }).join("")
           : `<div class="muted">هیچ داواکارییەک نییە.</div>`;
       } catch (e) { stack.innerHTML = `<div class="msg err">هەڵە: ${e.message}</div>`; }
     };
 
     onAuthStateChanged(auth, async (user) => {
-      if (user && !isVerifiedOwner(user)) {
-        await signOut(auth);
-        applyModeUI();
-        return;
-      }
-      if (isVerifiedOwner(user)) {
-        currentMode = "owner";
-        applyModeUI();
+      if (user && user.email?.toLowerCase() === OWNER_EMAIL) {
+        await user.reload();
+        if (!user.emailVerified) {
+          await signOut(auth);
+          currentView = "owner";
+          applyUI();
+          return;
+        }
+        currentView = "owner";
+        applyUI();
         await loadProducts();
         await loadOrders();
-      } else {
-        applyModeUI();
+        return;
       }
+      if (user) {
+        currentView = "shop";
+        applyUI();
+        await loadProducts();
+        await refreshTrackedOrder();
+        return;
+      }
+      if (currentView === "shop") currentView = "gate";
+      applyUI();
     });
 
-    applyModeUI();
+    applyUI();
   </script>
 </body>
 </html>
