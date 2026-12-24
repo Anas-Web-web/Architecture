@@ -37,6 +37,7 @@
     button:hover { border-color: var(--accent-2); }
     button.primary { background: linear-gradient(135deg, var(--accent), var(--accent-2)); color: #111; border: none; }
     button.danger { background: rgba(239,68,68,.15); border-color: var(--err); color: #fca5a5; }
+    button.active-tab { border-color: var(--accent-2); box-shadow: inset 0 0 0 1px var(--accent-2); color: var(--accent-2); }
     main { max-width: 1140px; margin: 20px auto; padding: 0 16px 120px; }
     .gate { min-height: calc(100vh - 80px); display: flex; align-items: center; justify-content: center; }
     .gate-box {
@@ -46,12 +47,17 @@
     .gate-btn { padding: 16px; border-radius: 16px; font-size: 1.05rem; display: flex; flex-direction: column; gap: 4px; }
     .section { display: none; }
     .section.active { display: block; }
+    .admin-tabs {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 18px;
+    }
+    .admin-tab-panel { display: none; }
+    .admin-tab-panel.active { display: block; }
     .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; }
     .card, .panel {
       background: var(--panel); border: 1px solid var(--border); border-radius: 16px; padding: 16px;
-      display: flex; flex-direction: column; gap: 10px;
+      display: flex; flex-direction: column; gap: 12px;
     }
-    .panel { max-width: 600px; margin: 0 auto; }
+    .panel { max-width: 640px; margin: 0 auto; }
     .prod-img { width: 100%; height: 180px; object-fit: cover; border-radius: 12px; background: var(--panel-2); }
     .price { font-family: "IBM Plex Mono", monospace; color: var(--accent-2); font-weight: 700; }
     .muted { color: var(--muted); font-size: .88rem; }
@@ -87,7 +93,7 @@
       background: var(--panel-2); border: 1px solid var(--border); border-radius: 12px;
       padding: 10px 12px; font-size: .9rem; display: flex; flex-direction: column; gap: 6px;
     }
-    .upload-preview { width: 100%; max-height: 190px; object-fit: cover; border-radius: 12px; display: none; border: 1px solid var(--border); }
+    .upload-preview { width: 100%; max-height: 210px; object-fit: cover; border-radius: 12px; display: none; border: 1px solid var(--border); }
   </style>
 </head>
 <body>
@@ -145,46 +151,60 @@
       </div>
 
       <div id="ownerDashboard" style="display:none;">
-        <div class="row" style="justify-content:space-between; margin-bottom:10px;">
-          <h2 style="margin:0;">لیستی داواکارییەکان</h2>
-          <button onclick="loadOrders()">نوێکردنەوە</button>
-        </div>
-        <div style="overflow-x:auto; margin-bottom:28px;">
-          <table>
-            <thead>
-              <tr>
-                <th>کڕیار</th><th>مۆبایل</th><th>داواکاری</th>
-                <th>لۆکەیشن / ناونیشان</th><th>تێبینی</th><th>کات</th><th>سڕینەوە</th>
-              </tr>
-            </thead>
-            <tbody id="ordersBody"></tbody>
-          </table>
+        <!-- سێ تابی سەرەکی بەڕێوەبەر -->
+        <div class="admin-tabs">
+          <button id="tab-add" class="active-tab" onclick="switchAdminTab('add')">زیادکردنی کەرەستە</button>
+          <button id="tab-orders" onclick="switchAdminTab('orders')">لیستی داواکراوەکان</button>
+          <button id="tab-products" onclick="switchAdminTab('products')">کەرەستەکان</button>
         </div>
 
-        <div class="panel" style="max-width:100%; margin-bottom:24px;">
-          <h3 style="margin:0;">زیادکردنی کەرەستەی نوێ</h3>
-          <div class="row">
-            <input id="prodName" placeholder="ناوی کەرەستە" style="flex:1; min-width:170px;" />
-            <input id="prodPrice" type="number" placeholder="نرخ (IQD)" style="width:150px;" />
-            <input id="prodDesc" placeholder="وەسفی کورت" style="flex:2; min-width:180px;" />
+        <!-- تاب ١: زیادکردنی کەرەستە -->
+        <div id="admin-tab-add" class="admin-tab-panel active">
+          <div class="panel">
+            <h3 style="margin:0;">زیادکردنی کەرەستەی نوێ</h3>
+            <input id="prodName" placeholder="ناوی کەرەستە" />
+            <input id="prodPrice" type="number" placeholder="نرخ (IQD)" />
+            <textarea id="prodDesc" rows="2" placeholder="وەسفی کورت"></textarea>
+            <label for="prodImageFile" class="primary" style="text-align:center; padding:12px; border-radius:12px; cursor:pointer; color:#111; font-weight:700;">
+              🖼️ هەڵبژاردنی وێنە لە مۆبایل (گەلەری / فایل)
+            </label>
+            <input id="prodImageFile" type="file" accept="image/*" style="display:none;" onchange="handleImagePick(event)" />
+            <img id="prodImagePreview" class="upload-preview" alt="پێشبینینی وێنە" />
+            <button class="primary" onclick="addProduct()">زیادکردن</button>
           </div>
-          <label for="prodImageFile" class="primary" style="text-align:center; padding:12px; border-radius:12px; cursor:pointer; color:#111; font-weight:700;">
-            📷 هەڵبژاردنی وێنە (کامێرا یان گەلەری)
-          </label>
-          <input id="prodImageFile" type="file" accept="image/*" capture="environment" style="display:none;" onchange="handleImagePick(event)" />
-          <img id="prodImagePreview" class="upload-preview" alt="پێشبینینی وێنە" />
-          <button class="primary" onclick="addProduct()">زیادکردنی کەرەستە</button>
         </div>
 
-        <div class="row" style="justify-content:space-between; margin-bottom:10px;">
-          <h3 style="margin:0;">کەرەستەکان</h3>
-          <button onclick="loadProducts()">نوێکردنەوە</button>
+        <!-- تاب ٢: لیستی داواکراوەکان -->
+        <div id="admin-tab-orders" class="admin-tab-panel">
+          <div class="row" style="justify-content:space-between; margin-bottom:10px;">
+            <h3 style="margin:0;">لیستی داواکراوەکان</h3>
+            <button onclick="loadOrders()">نوێکردنەوە</button>
+          </div>
+          <div style="overflow-x:auto;">
+            <table>
+              <thead>
+                <tr>
+                  <th>کڕیار</th><th>مۆبایل</th><th>داواکاری</th>
+                  <th>لۆکەیشن / ناونیشان</th><th>تێبینی</th><th>کات</th><th>سڕینەوە</th>
+                </tr>
+              </thead>
+              <tbody id="ordersBody"></tbody>
+            </table>
+          </div>
         </div>
-        <div style="overflow-x:auto;">
-          <table>
-            <thead><tr><th>وێنە</th><th>ناو</th><th>نرخ</th><th>کردار</th></tr></thead>
-            <tbody id="adminProductsBody"></tbody>
-          </table>
+
+        <!-- تاب ٣: کەرەستەکان -->
+        <div id="admin-tab-products" class="admin-tab-panel">
+          <div class="row" style="justify-content:space-between; margin-bottom:10px;">
+            <h3 style="margin:0;">کەرەستەکان</h3>
+            <button onclick="loadProducts()">نوێکردنەوە</button>
+          </div>
+          <div style="overflow-x:auto;">
+            <table>
+              <thead><tr><th>وێنە</th><th>ناو</th><th>نرخ</th><th>کردار</th></tr></thead>
+              <tbody id="adminProductsBody"></tbody>
+            </table>
+          </div>
         </div>
       </div>
     </section>
@@ -260,6 +280,13 @@
 
     const setMsg = (text, type = "ok") => {
       document.getElementById("statusMsg").innerHTML = `<div class="msg ${type}">${text}</div>`;
+    };
+
+    window.switchAdminTab = (tabName) => {
+      document.querySelectorAll(".admin-tabs button").forEach(b => b.classList.remove("active-tab"));
+      document.getElementById("tab-" + tabName)?.classList.add("active-tab");
+      document.querySelectorAll(".admin-tab-panel").forEach(p => p.classList.remove("active"));
+      document.getElementById("admin-tab-" + tabName)?.classList.add("active");
     };
 
     function applyModeUI() {
