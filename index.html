@@ -36,6 +36,7 @@
     button { cursor: pointer; font-weight: 600; }
     button:hover { border-color: var(--accent-2); }
     button.primary { background: linear-gradient(135deg, var(--accent), var(--accent-2)); color: #111; border: none; }
+    button.ok-btn { background: rgba(16,185,129,.18); border-color: var(--ok); color: #a7f3d0; }
     button.danger { background: rgba(239,68,68,.15); border-color: var(--err); color: #fca5a5; }
     button.active-tab { border-color: var(--accent-2); box-shadow: inset 0 0 0 1px var(--accent-2); color: var(--accent-2); }
     main { max-width: 1140px; margin: 20px auto; padding: 0 16px 120px; }
@@ -47,9 +48,7 @@
     .gate-btn { padding: 16px; border-radius: 16px; font-size: 1.05rem; display: flex; flex-direction: column; gap: 4px; }
     .section { display: none; }
     .section.active { display: block; }
-    .admin-tabs {
-      display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 18px;
-    }
+    .admin-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 18px; }
     .admin-tab-panel { display: none; }
     .admin-tab-panel.active { display: block; }
     .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; }
@@ -68,6 +67,32 @@
     .msg { padding: 12px 14px; border-radius: 10px; margin-bottom: 14px; font-size: .9rem; }
     .msg.ok { background: rgba(16,185,129,.15); border: 1px solid var(--ok); color: #a7f3d0; }
     .msg.err { background: rgba(239,68,68,.15); border: 1px solid var(--err); color: #fecaca; }
+    .tracker-card {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 18px;
+      padding: 16px; margin-bottom: 18px; display: none; flex-direction: column; gap: 12px;
+    }
+    .tracker-card.show { display: flex; }
+    .steps { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .step-item {
+      background: var(--panel-2); border: 1px solid var(--border); border-radius: 14px;
+      padding: 12px; display: flex; align-items: center; gap: 10px;
+    }
+    .dot {
+      width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--muted);
+      flex-shrink: 0; background: transparent;
+    }
+    .step-item.done { border-color: var(--ok); background: rgba(16,185,129,.12); }
+    .step-item.done .dot { border-color: var(--ok); background: var(--ok); }
+    .orders-stack { display: flex; flex-direction: column; gap: 14px; }
+    .order-card {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 16px;
+      padding: 16px; display: flex; flex-direction: column; gap: 10px;
+    }
+    .badge {
+      display: inline-block; padding: 4px 10px; border-radius: 999px; font-size: .8rem; font-weight: 700;
+      background: rgba(245,158,11,.15); color: var(--accent-2); border: 1px solid rgba(245,158,11,.35);
+    }
+    .badge.ok { background: rgba(16,185,129,.15); color: #a7f3d0; border-color: var(--ok); }
     table { width: 100%; border-collapse: collapse; background: var(--panel); border-radius: 14px; overflow: hidden; }
     th, td { padding: 12px; border-bottom: 1px solid var(--border); text-align: right; font-size: .9rem; vertical-align: top; }
     th { background: var(--panel-2); color: var(--accent-2); }
@@ -135,6 +160,25 @@
     </section>
 
     <section id="shop" class="section">
+      <!-- دوو بازنەی دۆخی داواکاری کڕیار -->
+      <div id="customerTracker" class="tracker-card">
+        <div class="row" style="justify-content:space-between;">
+          <strong>دۆخی داواکارییەکەت</strong>
+          <button onclick="refreshTrackedOrder()">نوێکردنەوە</button>
+        </div>
+        <div class="steps">
+          <div id="stepApproved" class="step-item">
+            <span class="dot"></span>
+            <span>داواکاریەکەت لە پەسەندکردن دایە</span>
+          </div>
+          <div id="stepDelivered" class="step-item">
+            <span class="dot"></span>
+            <span>داواکاریەکەت ڕادەست کرا</span>
+          </div>
+        </div>
+        <div id="ownerMessageBox" class="msg ok" style="margin:0; display:none;"></div>
+      </div>
+
       <h2 style="margin:0 0 14px;">کەرەستەکانی ئەندازیاری</h2>
       <div id="productsGrid" class="grid"></div>
     </section>
@@ -151,14 +195,12 @@
       </div>
 
       <div id="ownerDashboard" style="display:none;">
-        <!-- سێ تابی سەرەکی بەڕێوەبەر -->
         <div class="admin-tabs">
           <button id="tab-add" class="active-tab" onclick="switchAdminTab('add')">زیادکردنی کەرەستە</button>
           <button id="tab-orders" onclick="switchAdminTab('orders')">لیستی داواکراوەکان</button>
           <button id="tab-products" onclick="switchAdminTab('products')">کەرەستەکان</button>
         </div>
 
-        <!-- تاب ١: زیادکردنی کەرەستە -->
         <div id="admin-tab-add" class="admin-tab-panel active">
           <div class="panel">
             <h3 style="margin:0;">زیادکردنی کەرەستەی نوێ</h3>
@@ -174,28 +216,17 @@
           </div>
         </div>
 
-        <!-- تاب ٢: لیستی داواکراوەکان -->
+        <!-- لیستی داواکراوەکان بە شێوەی کارتی دانە لە دوای دانە -->
         <div id="admin-tab-orders" class="admin-tab-panel">
-          <div class="row" style="justify-content:space-between; margin-bottom:10px;">
+          <div class="row" style="justify-content:space-between; margin-bottom:12px;">
             <h3 style="margin:0;">لیستی داواکراوەکان</h3>
             <button onclick="loadOrders()">نوێکردنەوە</button>
           </div>
-          <div style="overflow-x:auto;">
-            <table>
-              <thead>
-                <tr>
-                  <th>کڕیار</th><th>مۆبایل</th><th>داواکاری</th>
-                  <th>لۆکەیشن / ناونیشان</th><th>تێبینی</th><th>کات</th><th>سڕینەوە</th>
-                </tr>
-              </thead>
-              <tbody id="ordersBody"></tbody>
-            </table>
-          </div>
+          <div id="ordersStack" class="orders-stack"></div>
         </div>
 
-        <!-- تاب ٣: کەرەستەکان -->
         <div id="admin-tab-products" class="admin-tab-panel">
-          <div class="row" style="justify-content:space-between; margin-bottom:10px;">
+          <div class="row" style="justify-content:space-between; margin-bottom:12px;">
             <h3 style="margin:0;">کەرەستەکان</h3>
             <button onclick="loadProducts()">نوێکردنەوە</button>
           </div>
@@ -248,7 +279,7 @@
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
     import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged, sendEmailVerification } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-    import { getFirestore, collection, getDocs, addDoc, deleteDoc, doc, query, orderBy, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+    import { getFirestore, collection, getDocs, getDoc, addDoc, updateDoc, deleteDoc, doc, query, orderBy, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
     const OWNER_EMAIL = "anasyuns1212@gmail.com";
     const FALLBACK_IMG = "data:image/svg+xml;utf8," + encodeURIComponent(
@@ -302,8 +333,50 @@
       updateCartBar();
     }
 
-    window.enterAsCustomer = () => { currentMode = "customer"; applyModeUI(); loadProducts(); };
+    window.enterAsCustomer = () => {
+      currentMode = "customer";
+      applyModeUI();
+      loadProducts();
+      refreshTrackedOrder();
+    };
     window.enterAsOwner = () => { currentMode = "owner"; applyModeUI(); };
+
+    function renderTracker(data) {
+      const box = document.getElementById("customerTracker");
+      if (!data) { box.classList.remove("show"); return; }
+      box.classList.add("show");
+      const step1 = document.getElementById("stepApproved");
+      const step2 = document.getElementById("stepDelivered");
+      step1.classList.toggle("done", Boolean(data.approved));
+      step1.querySelector("span:last-child").textContent = data.approved
+        ? "پەسەندکراوە؛ لە ماوەیەکی کەم دەگاتە دەستت"
+        : "داواکاریەکەت لە پەسەندکردن دایە";
+
+      step2.classList.toggle("done", Boolean(data.delivered));
+      step2.querySelector("span:last-child").textContent = data.delivered
+        ? "داواکاریەکە ڕادەست کرا"
+        : "داواکاریەکەت ڕادەست کرا";
+
+      const msgEl = document.getElementById("ownerMessageBox");
+      if (data.ownerMessage) {
+        msgEl.textContent = data.ownerMessage;
+        msgEl.style.display = "block";
+      } else {
+        msgEl.style.display = "none";
+      }
+    }
+
+    window.refreshTrackedOrder = async () => {
+      const lastId = localStorage.getItem("lastOrderId");
+      if (!lastId) return renderTracker(null);
+      try {
+        const snap = await getDoc(doc(db, "orders", lastId));
+        if (!snap.exists()) return renderTracker(null);
+        renderTracker(snap.data());
+      } catch {
+        renderTracker({ approved: false, delivered: false, ownerMessage: "" });
+      }
+    };
 
     function getCartEntries() {
       return Object.entries(cart)
@@ -447,15 +520,19 @@
       const itemText = entries.map(x => `${x.p.name} × ${x.qty}`).join(" | ");
       const total = entries.reduce((s, x) => s + Number(x.p.price || 0) * x.qty, 0);
       try {
-        await addDoc(collection(db, "orders"), {
+        const ref = await addDoc(collection(db, "orders"), {
           buyerName, buyerPhone, address: buyerAddress || locationLink || "",
-          item: `${itemText} (${total.toLocaleString()} IQD)`, note, createdAt: serverTimestamp()
+          item: `${itemText} (${total.toLocaleString()} IQD)`, note,
+          approved: false, delivered: false, ownerMessage: "",
+          createdAt: serverTimestamp()
         });
+        localStorage.setItem("lastOrderId", ref.id);
         closeOrderModal();
         clearCart();
         ["buyerPhone", "buyerAddress", "buyerName", "orderNote"].forEach(id => document.getElementById(id).value = "");
         document.getElementById("locationStatus").textContent = "";
         document.getElementById("openMapLink").style.display = "none";
+        renderTracker({ approved: false, delivered: false, ownerMessage: "" });
         setMsg("داواکارییەکەت بە سەرکەوتوویی نێردرا.");
       } catch (e) { setMsg("ناردنی داواکاری سەرکەوتوو نەبوو: " + e.message, "err"); }
     };
@@ -469,7 +546,7 @@
         await cred.user.reload();
         if (!cred.user.emailVerified) {
           await signOut(auth);
-          return setMsg("سەرەتا ئیمەیڵەکەت لە Gmail ڤێریفای بکە و پاشان بچۆ ژوورەوە.", "err");
+          return setMsg("سەرەتا ئیمەیڵەکەت لە Gmail ڤێریفای بکە.", "err");
         }
         setMsg("بەخێربێیت بەڕێوەبەر.");
       } catch (e) { setMsg("هەڵە لە چوونەژوورەوە: " + e.message, "err"); }
@@ -512,6 +589,26 @@
       catch (e) { setMsg("هەڵە: " + e.message, "err"); }
     };
 
+    window.approveOrderWithMessage = async (id) => {
+      if (!isVerifiedOwner(auth.currentUser)) return setMsg("دەسەڵات نییە.", "err");
+      const input = document.getElementById("msg-" + id);
+      const text = (input?.value || "").trim() || "پەسەندکراوە؛ لە ماوەیەکی کەم دەگاتە دەستت. وەرە ئەو شوێنە بۆ وەرگرتنی داواکارییەکەت.";
+      try {
+        await updateDoc(doc(db, "orders", id), { approved: true, ownerMessage: text });
+        setMsg("داواکاری پەسەند کرا و مەسج نێردرا.");
+        await loadOrders();
+      } catch (e) { setMsg("هەڵە: " + e.message, "err"); }
+    };
+
+    window.markOrderDelivered = async (id) => {
+      if (!isVerifiedOwner(auth.currentUser)) return setMsg("دەسەڵات نییە.", "err");
+      try {
+        await updateDoc(doc(db, "orders", id), { delivered: true });
+        setMsg("داواکاری وەک ڕادەست کراو تۆمار کرا.");
+        await loadOrders();
+      } catch (e) { setMsg("هەڵە: " + e.message, "err"); }
+    };
+
     window.deleteOrder = async (id) => {
       if (!isVerifiedOwner(auth.currentUser)) return setMsg("دەسەڵات نییە.", "err");
       try { await deleteDoc(doc(db, "orders", id)); setMsg("داواکارییەکە سڕایەوە."); await loadOrders(); }
@@ -520,20 +617,39 @@
 
     window.loadOrders = async () => {
       if (!isVerifiedOwner(auth.currentUser)) return;
-      const tbody = document.getElementById("ordersBody");
+      const stack = document.getElementById("ordersStack");
       try {
         const snap = await getDocs(query(collection(db, "orders"), orderBy("createdAt", "desc")));
-        tbody.innerHTML = snap.docs.length
+        stack.innerHTML = snap.docs.length
           ? snap.docs.map(d => {
               const o = d.data();
               const dt = o.createdAt?.toDate ? o.createdAt.toDate().toLocaleString("ku") : "-";
               const addr = o.address
-                ? (o.address.startsWith("http") ? `<a href="${o.address}" target="_blank" style="color:#f59e0b;">گۆگڵ ماپ</a>` : o.address)
+                ? (o.address.startsWith("http") ? `<a href="${o.address}" target="_blank" style="color:#f59e0b;">کردنەوەی گۆگڵ ماپ</a>` : o.address)
                 : "-";
-              return `<tr><td>${o.buyerName || "-"}</td><td>${o.buyerPhone || ""}</td><td>${o.item || ""}</td><td>${addr}</td><td>${o.note || "-"}</td><td>${dt}</td><td><button class="danger" onclick="deleteOrder('${d.id}')">سڕینەوە</button></td></tr>`;
+              const statusBadge = o.delivered
+                ? `<span class="badge ok">ڕادەست کرا</span>`
+                : (o.approved ? `<span class="badge ok">پەسەندکراوە</span>` : `<span class="badge">چاوەڕوان</span>`);
+              return `
+                <div class="order-card">
+                  <div class="row" style="justify-content:space-between;">
+                    <strong>${o.buyerName || "کڕیار"} — ${o.buyerPhone || ""}</strong>
+                    ${statusBadge}
+                  </div>
+                  <div><strong>داواکاری:</strong> ${o.item || ""}</div>
+                  <div><strong>لۆکەیشن / ناونیشان:</strong> ${addr}</div>
+                  <div class="muted"><strong>تێبینی:</strong> ${o.note || "-"} | <strong>کات:</strong> ${dt}</div>
+                  <input id="msg-${d.id}" value="${(o.ownerMessage || "").replace(/"/g, "&quot;")}" placeholder="مەسج بۆ کڕیار: وەرە ئەو شوێنە بۆ وەرگرتنی داواکارییەکەت..." />
+                  <div class="row">
+                    <button class="ok-btn" onclick="approveOrderWithMessage('${d.id}')">پەسەندکردن و ناردنی مەسج</button>
+                    <button class="primary" onclick="markOrderDelivered('${d.id}')">ڕادەست کرا</button>
+                    <button class="danger" onclick="deleteOrder('${d.id}')">سڕینەوە</button>
+                  </div>
+                </div>
+              `;
             }).join("")
-          : `<tr><td colspan="7">هیچ داواکارییەک نییە.</td></tr>`;
-      } catch (e) { tbody.innerHTML = `<tr><td colspan="7">هەڵە: ${e.message}</td></tr>`; }
+          : `<div class="muted">هیچ داواکارییەک نییە.</div>`;
+      } catch (e) { stack.innerHTML = `<div class="msg err">هەڵە: ${e.message}</div>`; }
     };
 
     onAuthStateChanged(auth, async (user) => {
