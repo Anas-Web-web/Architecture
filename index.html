@@ -121,9 +121,7 @@
       padding: 10px 12px; font-size: .9rem; display: flex; flex-direction: column; gap: 6px;
     }
     .upload-preview { width: 100%; max-height: 210px; object-fit: cover; border-radius: 12px; display: none; border: 1px solid var(--border); }
-    .drawer-backdrop {
-      position: fixed; inset: 0; background: rgba(0,0,0,.6); z-index: 60; display: none;
-    }
+    .drawer-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,.6); z-index: 60; display: none; }
     .drawer-backdrop.show { display: block; }
     .drawer {
       position: fixed; top: 0; left: 0; width: min(320px, 85vw); height: 100vh;
@@ -385,8 +383,8 @@
     let currentView = "gate";
     let accountActionType = "";
 
-    const isVerifiedOwner = (user) =>
-      Boolean(user && user.email && user.email.trim().toLowerCase() === OWNER_EMAIL && user.emailVerified === true);
+    const isOwnerUser = (user) =>
+      Boolean(user && user.email && user.email.trim().toLowerCase() === OWNER_EMAIL);
 
     const setMsg = (text, type = "ok") => {
       document.getElementById("statusMsg").innerHTML = `<div class="msg ${type}">${text}</div>`;
@@ -469,8 +467,8 @@
 
     function applyUI() {
       const u = auth.currentUser;
-      const ownerOk = isVerifiedOwner(u);
-      const custOk = Boolean(u && !ownerOk);
+      const ownerOk = Boolean(u && isOwnerUser(u) && u.emailVerified);
+      const custOk = Boolean(u && !isOwnerUser(u));
 
       document.getElementById("roleGate").style.display = currentView === "gate" ? "flex" : "none";
       document.getElementById("customerAuth").classList.toggle("active", currentView === "customerAuth");
@@ -482,11 +480,14 @@
         currentView === "owner" ? "پانێڵی بەڕێوەبەر" : "کەرەستەکانی ئەندازیاری";
       document.getElementById("menuBtn").style.display = (ownerOk || custOk) ? "inline-block" : "none";
       document.getElementById("drawerUserLabel").textContent = u?.displayName || u?.email || "هەژمار";
+
+      document.getElementById("ownerLoginBox").style.display = ownerOk ? "none" : "block";
+      document.getElementById("ownerDashboard").style.display = ownerOk ? "block" : "none";
       updateCartBar();
     }
 
     window.enterCustomerAuth = () => {
-      currentView = auth.currentUser && !isVerifiedOwner(auth.currentUser) ? "shop" : "customerAuth";
+      currentView = auth.currentUser && !isOwnerUser(auth.currentUser) ? "shop" : "customerAuth";
       applyUI();
       if (currentView === "shop") { loadProducts(); refreshTrackedOrder(); }
     };
@@ -496,21 +497,29 @@
     window.customerRegister = async () => {
       const email = document.getElementById("custRegEmail").value.trim();
       const pass = document.getElementById("custRegPass").value;
-      if (!email || pass.length < 6) return setMsg("ئیمەیڵ و پاسۆردی لانیکەم ٦ پیت بنووسە.", "err");
+      if (!email || pass.length < 6) {
+        return setMsg("تکایە چێکی ئیمەیڵ و پاسۆردت بکەوە و دڵنیابە کە ڕاستە", "err");
+      }
       try {
         await createUserWithEmailAndPassword(auth, email, pass);
         setMsg("هەژمارەکەت دروست کرا.");
-      } catch (e) { setMsg("هەڵە: " + e.message, "err"); }
+      } catch {
+        setMsg("تکایە چێکی ئیمەیڵ و پاسۆردت بکەوە و دڵنیابە کە ڕاستە", "err");
+      }
     };
 
     window.customerLogin = async () => {
       const email = document.getElementById("custLoginEmail").value.trim();
       const pass = document.getElementById("custLoginPass").value;
-      if (!email || !pass) return setMsg("ئیمەیڵ و پاسۆرد بنووسە.", "err");
+      if (!email || !pass) {
+        return setMsg("تکایە چێکی ئیمەیڵ و پاسۆردت بکەوە و دڵنیابە کە ڕاستە", "err");
+      }
       try {
         await signInWithEmailAndPassword(auth, email, pass);
         setMsg("بەخێربێیت.");
-      } catch (e) { setMsg("هەڵە: " + e.message, "err"); }
+      } catch {
+        setMsg("تکایە چێکی ئیمەیڵ و پاسۆردت بکەوە و دڵنیابە کە ڕاستە", "err");
+      }
     };
 
     window.ownerLogin = async () => {
@@ -525,8 +534,14 @@
           await signOut(auth);
           return setMsg("لینکی ڤێریفای بۆ Gmail نێردرا؛ ڤێریفای بکە و دووبارە بچۆ ژوورەوە.", "err");
         }
+        currentView = "owner";
+        applyUI();
+        await loadProducts();
+        await loadOrders();
         setMsg("بەخێربێیت بەڕێوەبەر.");
-      } catch { setMsg("ناتوانیت داخڵ ببیت، تۆ بەڕێوەبەر نیت.", "err"); }
+      } catch {
+        setMsg("ناتوانیت داخڵ ببیت، تۆ بەڕێوەبەر نیت.", "err");
+      }
     };
 
     window.ownerForgotPassword = async () => {
@@ -623,17 +638,20 @@
     window.detectLocation = () => {
       const st = document.getElementById("locationStatus");
       const linkEl = document.getElementById("openMapLink");
-      if (!navigator.geolocation) return (st.textContent = "وێبگەڕەکەت پشتگیری لۆکەیشن ناکات.");
-      st.textContent = "خەریکی وەرگرتنی لۆکەیشنە...";
+      if (!navigator.geolocation) return (st.textContent = "مۆبایلەکەت پشتگیری لۆکەیشن ناکات؛ ناونیشانەکەت بە دەست بنووسە.");
+      st.textContent = "جەنگی وەرگرتنی لۆکەیشنە...";
       navigator.geolocation.getCurrentPosition(
         (pos) => {
-          locationLink = `https://www.google.com/maps?q=${pos.coords.latitude},${pos.coords.longitude}`;
-          document.getElementById("buyerAddress").value = locationLink;
-          linkEl.href = locationLink; linkEl.style.display = "inline-block";
-          st.textContent = "لۆکەیشنی گۆگڵ ماپ دانرا.";
+          const { latitude, longitude } = pos.coords;
+          locationLink = `https://maps.google.com/?q=${latitude},${longitude}`;
+          const addr = document.getElementById("buyerAddress");
+          if (!addr.value.trim()) addr.value = locationLink;
+          linkEl.href = locationLink;
+          linkEl.style.display = "inline-block";
+          st.textContent = "لۆکەیشن وەرگیرا.";
         },
-        (err) => { st.textContent = `هەڵەی لۆکەیشن (${err.code}): GPS و مۆڵەت چالاک بکە یان ناونیشان بنووسە.`; },
-        { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 }
+        () => { st.textContent = "لۆکەیشن ڕەتکرایەوە؛ دەتوانیت ناونیشانەکەت بنووسیت."; },
+        { enableHighAccuracy: true, timeout: 10000 }
       );
     };
 
@@ -745,7 +763,7 @@
     };
 
     window.addProduct = async () => {
-      if (!isVerifiedOwner(auth.currentUser)) return setMsg("دەسەڵات نییە.", "err");
+      if (!auth.currentUser || !isOwnerUser(auth.currentUser)) return setMsg("دەسەڵات نییە.", "err");
       const name = document.getElementById("prodName").value.trim();
       const price = Number(document.getElementById("prodPrice").value);
       const description = document.getElementById("prodDesc").value.trim();
@@ -760,12 +778,12 @@
     };
 
     window.deleteProduct = async (id) => {
-      if (!isVerifiedOwner(auth.currentUser)) return;
+      if (!auth.currentUser || !isOwnerUser(auth.currentUser)) return;
       await deleteDoc(doc(db, "products", id)); delete cart[id]; await loadProducts();
     };
 
     window.approveOrderWithMessage = async (id) => {
-      if (!isVerifiedOwner(auth.currentUser)) return;
+      if (!auth.currentUser || !isOwnerUser(auth.currentUser)) return;
       const text = (document.getElementById("msg-" + id)?.value || "").trim() ||
         "پەسەندکراوە؛ لە ماوەیەکی کەم دەگاتە دەستت. وەرە ئەو شوێنە بۆ وەرگرتنی داواکارییەکەت.";
       await updateDoc(doc(db, "orders", id), { approved: true, ownerMessage: text });
@@ -773,18 +791,18 @@
     };
 
     window.markOrderDelivered = async (id) => {
-      if (!isVerifiedOwner(auth.currentUser)) return;
+      if (!auth.currentUser || !isOwnerUser(auth.currentUser)) return;
       await updateDoc(doc(db, "orders", id), { delivered: true });
       setMsg("ڕادەست کرا."); await loadOrders();
     };
 
     window.deleteOrder = async (id) => {
-      if (!isVerifiedOwner(auth.currentUser)) return;
+      if (!auth.currentUser || !isOwnerUser(auth.currentUser)) return;
       await deleteDoc(doc(db, "orders", id)); await loadOrders();
     };
 
     window.loadOrders = async () => {
-      if (!isVerifiedOwner(auth.currentUser)) return;
+      if (!auth.currentUser || !isOwnerUser(auth.currentUser)) return;
       const stack = document.getElementById("ordersStack");
       try {
         const snap = await getDocs(query(collection(db, "orders"), orderBy("createdAt", "desc")));
@@ -816,10 +834,8 @@
     };
 
     onAuthStateChanged(auth, async (user) => {
-      if (user && user.email?.toLowerCase() === OWNER_EMAIL) {
-        await user.reload();
+      if (user && isOwnerUser(user)) {
         if (!user.emailVerified) {
-          await signOut(auth);
           currentView = "owner";
           applyUI();
           return;
