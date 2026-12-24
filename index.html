@@ -24,12 +24,11 @@
     header {
       position: sticky; top: 0; z-index: 20; backdrop-filter: blur(10px);
       background: rgba(14,19,24,.92); border-bottom: 1px solid var(--border);
-      padding: 12px 16px; display: flex; flex-direction: column; gap: 10px;
+      padding: 12px 16px; display: none; align-items: center; justify-content: space-between; gap: 10px;
     }
-    .top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    header.show { display: flex; }
     .brand { display: flex; align-items: center; gap: 10px; }
     .brand-sub { color: var(--muted); font-size: .78rem; font-family: "IBM Plex Mono", monospace; }
-    nav { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
     button, input, textarea {
       font-family: inherit; border-radius: 10px; border: 1px solid var(--border);
       background: var(--panel-2); color: var(--text); padding: 10px 12px; font-size: .92rem;
@@ -38,8 +37,17 @@
     button:hover { border-color: var(--accent-2); }
     button.primary { background: linear-gradient(135deg, var(--accent), var(--accent-2)); color: #111; border: none; }
     button.danger { background: rgba(239,68,68,.15); border-color: var(--err); color: #fca5a5; }
-    button.active-nav { border-color: var(--accent-2); box-shadow: inset 0 0 0 1px var(--accent-2); }
-    main { max-width: 1120px; margin: 20px auto; padding: 0 16px 110px; }
+    main { max-width: 1120px; margin: 20px auto; padding: 0 16px 120px; }
+    .gate {
+      min-height: calc(100vh - 80px); display: flex; align-items: center; justify-content: center;
+    }
+    .gate-box {
+      width: min(460px, 100%); background: var(--panel); border: 1px solid var(--border);
+      border-radius: 22px; padding: 28px 22px; display: flex; flex-direction: column; gap: 14px; text-align: center;
+    }
+    .gate-btn {
+      padding: 16px; border-radius: 16px; font-size: 1.05rem; display: flex; flex-direction: column; gap: 4px;
+    }
     .section { display: none; }
     .section.active { display: block; }
     .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; }
@@ -69,55 +77,72 @@
       display: none; align-items: center; justify-content: space-between; gap: 12px; z-index: 30;
     }
     .cart-bar.show { display: flex; }
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(0,0,0,.72); z-index: 50;
+      display: none; align-items: center; justify-content: center; padding: 16px;
+    }
+    .modal-backdrop.show { display: flex; }
+    .modal-box {
+      width: min(520px, 100%); max-height: 90vh; overflow-y: auto;
+      background: var(--panel); border: 1px solid var(--accent-2); border-radius: 18px; padding: 18px;
+      display: flex; flex-direction: column; gap: 12px;
+    }
+    .items-preview {
+      background: var(--panel-2); border: 1px solid var(--border); border-radius: 12px;
+      padding: 10px 12px; font-size: .9rem; display: flex; flex-direction: column; gap: 6px;
+    }
   </style>
 </head>
 <body>
-  <header>
-    <div class="top">
-      <div class="brand">
-        <svg width="38" height="38" viewBox="0 0 48 48" fill="none">
-          <rect x="3" y="3" width="42" height="42" rx="10" stroke="#f59e0b" stroke-width="2.2"/>
-          <path d="M12 36L24 11L36 36" stroke="#eef2f6" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
-          <path d="M16.5 27H31.5" stroke="#f59e0b" stroke-width="2.2" stroke-linecap="round"/>
-        </svg>
-        <div>
-          <div style="font-weight:700;">کۆگای تەلارسازی</div>
-          <div class="brand-sub">ARCH-TOOLS // KURDISTAN</div>
-        </div>
+  <header id="mainHeader">
+    <div class="brand">
+      <svg width="36" height="36" viewBox="0 0 48 48" fill="none">
+        <rect x="3" y="3" width="42" height="42" rx="10" stroke="#f59e0b" stroke-width="2.2"/>
+        <path d="M12 36L24 11L36 36" stroke="#eef2f6" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M16.5 27H31.5" stroke="#f59e0b" stroke-width="2.2" stroke-linecap="round"/>
+      </svg>
+      <div>
+        <div id="headerTitle" style="font-weight:700;">کۆگای تەلارسازی</div>
+        <div class="brand-sub">ARCH-TOOLS // KURDISTAN</div>
       </div>
-      <button id="headerLogoutBtn" class="danger" style="display:none;" onclick="ownerLogout()">چوونەدەرەوە</button>
     </div>
-    <nav>
-      <button id="nav-shop" class="active-nav" onclick="showSection('shop')">کەرەستەکان</button>
-      <button id="nav-order" onclick="showSection('order')">ناردنی داواکاری</button>
-      <button id="nav-owner" onclick="showSection('owner')">بەڕێوەبەر</button>
-    </nav>
+    <div class="row">
+      <button id="headerLogoutBtn" class="danger" style="display:none;" onclick="ownerLogout()">چوونەدەرەوە</button>
+      <button onclick="switchRoleGate()">گۆڕینی ڕۆڵ</button>
+    </div>
   </header>
 
   <main>
     <div id="statusMsg"></div>
 
-    <section id="shop" class="section active">
+    <!-- شاشەی سەرەتای هەڵبژاردنی ڕۆڵ -->
+    <section id="roleGate" class="gate">
+      <div class="gate-box">
+        <svg width="56" height="56" viewBox="0 0 48 48" fill="none" style="margin:0 auto;">
+          <rect x="3" y="3" width="42" height="42" rx="10" stroke="#f59e0b" stroke-width="2.2"/>
+          <path d="M12 36L24 11L36 36" stroke="#eef2f6" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M16.5 27H31.5" stroke="#f59e0b" stroke-width="2.2" stroke-linecap="round"/>
+        </svg>
+        <h2 style="margin:0;">کۆگای تەلارسازی</h2>
+        <div class="muted">چۆن دەتەوێت داخڵ ببیت؟</div>
+        <button class="primary gate-btn" onclick="enterAsCustomer()">
+          <span>وەک کڕیار داخڵ دەبیت</span>
+          <span style="font-size:.82rem; font-weight:400;">بینینی کەرەستەکان و ناردنی داواکاری</span>
+        </button>
+        <button class="gate-btn" onclick="enterAsOwner()">
+          <span>وەک بەڕێوەبەر داخڵ دەبیت</span>
+          <span class="muted" style="font-size:.82rem; font-weight:400;">بەڕێوەبردنی کەرەستە و داواکراوەکان</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- بەشی کڕیار -->
+    <section id="shop" class="section">
       <h2 style="margin:0 0 14px;">لیستی کەڕەستەی ئەندازیاری</h2>
       <div id="productsGrid" class="grid"></div>
     </section>
 
-    <section id="order" class="section">
-      <div class="panel">
-        <h2 style="margin:0;">تۆمارکردنی داواکاری</h2>
-        <div id="cartSummaryBox" class="msg ok" style="margin:0; display:none;"></div>
-        <label>ناوی کڕیار</label>
-        <input id="buyerName" placeholder="ناوی سیانی" />
-        <label>ژمارە مۆبایل</label>
-        <input id="buyerPhone" placeholder="0770..." />
-        <label>کەرەستە و بڕی داواکراو</label>
-        <textarea id="orderItem" rows="3" placeholder="بۆ نموونە: فلین دوو ملیم × 2"></textarea>
-        <label>تێبینی / ناونیشان</label>
-        <textarea id="orderNote" rows="2" placeholder="شار، گەڕەک..."></textarea>
-        <button class="primary" onclick="submitOrder()">ناردنی داواکاری</button>
-      </div>
-    </section>
-
+    <!-- بەشی بەڕێوەبەر -->
     <section id="owner" class="section">
       <div id="ownerLoginBox" class="panel">
         <h2 style="margin:0;">چوونەژوورەوەی بەڕێوەبەر</h2>
@@ -161,12 +186,22 @@
         </div>
 
         <div class="row" style="justify-content:space-between; margin-bottom:10px;">
-          <h3 style="margin:0;">داواکارییەکان</h3>
+          <h3 style="margin:0;">لیستی داواکراوەکان</h3>
           <button onclick="loadOrders()">نوێکردنەوە</button>
         </div>
         <div style="overflow-x:auto;">
           <table>
-            <thead><tr><th>کڕیار</th><th>مۆبایل</th><th>داواکاری</th><th>تێبینی</th><th>کات</th><th>سڕینەوە</th></tr></thead>
+            <thead>
+              <tr>
+                <th>کڕیار</th>
+                <th>مۆبایل</th>
+                <th>داواکاری</th>
+                <th>ناونیشان / لۆکەیشن</th>
+                <th>تێبینی</th>
+                <th>کات</th>
+                <th>سڕینەوە</th>
+              </tr>
+            </thead>
             <tbody id="ordersBody"></tbody>
           </table>
         </div>
@@ -174,6 +209,7 @@
     </section>
   </main>
 
+  <!-- سەبەتەی خوارەوە -->
   <div id="cartBar" class="cart-bar">
     <div>
       <strong id="cartCountText">0 دانە</strong>
@@ -181,7 +217,35 @@
     </div>
     <div class="row">
       <button onclick="clearCart()">سڕینەوە</button>
-      <button class="primary" onclick="goOrderWithCart()">داواکردن</button>
+      <button class="primary" onclick="openOrderModal()">داواکردن</button>
+    </div>
+  </div>
+
+  <!-- پەنجەرەی تەواوکردنی داواکاری -->
+  <div id="orderModal" class="modal-backdrop" onclick="if(event.target===this) closeOrderModal()">
+    <div class="modal-box">
+      <div class="row" style="justify-content:space-between;">
+        <h3 style="margin:0;">تەواوکردنی داواکاری</h3>
+        <button onclick="closeOrderModal()">✕</button>
+      </div>
+
+      <div id="orderItemsPreview" class="items-preview"></div>
+
+      <label>ناونیشانت دابنێ (لۆکەیشن بە پەنجە یان نووسین)</label>
+      <button type="button" class="primary" onclick="detectLocation()">📍 وەرگرتنی لۆکەیشن</button>
+      <input id="buyerAddress" placeholder="گەڕەک، شەقام، یان لینکی لۆکەیشن..." />
+      <div id="locationStatus" class="muted"></div>
+
+      <label>ژمارە مۆبایل *</label>
+      <input id="buyerPhone" type="tel" required placeholder="0770..." />
+
+      <label>ناوی کڕیار (ئارەزوومەندانە)</label>
+      <input id="buyerName" placeholder="ناو" />
+
+      <label>تێبینی (ئارەزوومەندانە)</label>
+      <textarea id="orderNote" rows="2" placeholder="ئەگەر تێبینیت هەیە بینووسە..."></textarea>
+
+      <button class="primary" onclick="submitOrder()">ناردنی داواکاری</button>
     </div>
   </div>
 
@@ -211,25 +275,61 @@
 
     let productsCache = [];
     let cart = {};
+    let locationLink = "";
+    let currentMode = "gate"; // gate | customer | owner
 
     const setMsg = (text, type = "ok") => {
       document.getElementById("statusMsg").innerHTML = `<div class="msg ${type}">${text}</div>`;
     };
 
-    window.showSection = (id) => {
-      document.querySelectorAll(".section").forEach(s => s.classList.remove("active"));
-      document.getElementById(id).classList.add("active");
-      document.querySelectorAll("nav button").forEach(b => b.classList.remove("active-nav"));
-      document.getElementById("nav-" + id)?.classList.add("active-nav");
+    function applyModeUI() {
+      const gate = document.getElementById("roleGate");
+      const shop = document.getElementById("shop");
+      const owner = document.getElementById("owner");
+      const header = document.getElementById("mainHeader");
+      const title = document.getElementById("headerTitle");
+
+      gate.style.display = currentMode === "gate" ? "flex" : "none";
+      shop.classList.toggle("active", currentMode === "customer");
+      owner.classList.toggle("active", currentMode === "owner");
+      header.classList.toggle("show", currentMode !== "gate");
+
+      if (currentMode === "customer") title.textContent = "کۆگای تەلارسازی — کڕیار";
+      if (currentMode === "owner") title.textContent = "کۆگای تەلارسازی — بەڕێوەبەر";
       updateCartBar();
+    }
+
+    window.switchRoleGate = async () => {
+      if (auth.currentUser) await signOut(auth);
+      currentMode = "gate";
+      document.getElementById("statusMsg").innerHTML = "";
+      applyModeUI();
     };
 
+    window.enterAsCustomer = () => {
+      currentMode = "customer";
+      applyModeUI();
+      loadProducts();
+    };
+
+    window.enterAsOwner = () => {
+      currentMode = "owner";
+      applyModeUI();
+    };
+
+    function getCartEntries() {
+      return Object.entries(cart)
+        .filter(([, q]) => q > 0)
+        .map(([id, qty]) => ({ p: productsCache.find(x => x.id === id), qty }))
+        .filter(x => x.p);
+    }
+
     function updateCartBar() {
-      const entries = Object.entries(cart).filter(([, q]) => q > 0);
-      const totalQty = entries.reduce((s, [, q]) => s + q, 0);
-      const totalPrice = entries.reduce((s, [id, q]) => s + (Number(productsCache.find(x => x.id === id)?.price || 0) * q), 0);
+      const entries = getCartEntries();
+      const totalQty = entries.reduce((s, x) => s + x.qty, 0);
+      const totalPrice = entries.reduce((s, x) => s + Number(x.p.price || 0) * x.qty, 0);
       const bar = document.getElementById("cartBar");
-      const show = totalQty > 0 && document.getElementById("shop").classList.contains("active");
+      const show = currentMode === "customer" && totalQty > 0;
       bar.classList.toggle("show", show);
       if (show) {
         document.getElementById("cartCountText").textContent = `${totalQty} دانە`;
@@ -244,23 +344,42 @@
       updateCartBar();
     };
 
-    window.clearCart = () => { cart = {}; renderProducts(); updateCartBar(); };
+    window.clearCart = () => { cart = {}; locationLink = ""; renderProducts(); updateCartBar(); };
 
-    window.goOrderWithCart = () => {
-      const lines = [];
-      let total = 0;
-      for (const [id, q] of Object.entries(cart)) {
-        const p = productsCache.find(x => x.id === id);
-        if (!p || q <= 0) continue;
-        const sub = Number(p.price || 0) * q;
-        total += sub;
-        lines.push(`${p.name || p.id} × ${q}`);
+    window.openOrderModal = () => {
+      const entries = getCartEntries();
+      if (!entries.length) return setMsg("سەرەتا کەرەستەیەک زیاد بکە.", "err");
+      const total = entries.reduce((s, x) => s + Number(x.p.price || 0) * x.qty, 0);
+      document.getElementById("orderItemsPreview").innerHTML =
+        entries.map(x => `<div>• ${x.p.name} × ${x.qty} (${(Number(x.p.price || 0) * x.qty).toLocaleString()} IQD)</div>`).join("") +
+        `<div class="price" style="margin-top:4px;">کۆی گشتی: ${total.toLocaleString()} IQD</div>`;
+      document.getElementById("orderModal").classList.add("show");
+    };
+
+    window.closeOrderModal = () => {
+      document.getElementById("orderModal").classList.remove("show");
+    };
+
+    window.detectLocation = () => {
+      const st = document.getElementById("locationStatus");
+      if (!navigator.geolocation) {
+        st.textContent = "مۆبایلەکەت پشتگیری لۆکەیشن ناکات؛ ناونیشانەکەت بە دەست بنووسە.";
+        return;
       }
-      document.getElementById("orderItem").value = lines.join(" | ");
-      const box = document.getElementById("cartSummaryBox");
-      box.style.display = lines.length ? "block" : "none";
-      if (lines.length) box.textContent = `کۆی هەڵبژێردراو: ${total.toLocaleString()} IQD`;
-      showSection("order");
+      st.textContent = "جەنگی وەرگرتنی لۆکەیشنە...";
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          const { latitude, longitude } = pos.coords;
+          locationLink = `https://maps.google.com/?q=${latitude},${longitude}`;
+          const addr = document.getElementById("buyerAddress");
+          if (!addr.value.trim()) addr.value = locationLink;
+          st.textContent = "لۆکەیشن وەرگیرا.";
+        },
+        () => {
+          st.textContent = "لۆکەیشن ڕەتکرایەوە؛ دەتوانیت ناونیشانەکەت بنووسیت.";
+        },
+        { enableHighAccuracy: true, timeout: 10000 }
+      );
     };
 
     function renderProducts() {
@@ -305,17 +424,32 @@
     };
 
     window.submitOrder = async () => {
-      const buyerName = document.getElementById("buyerName").value.trim();
+      const entries = getCartEntries();
       const buyerPhone = document.getElementById("buyerPhone").value.trim();
-      const item = document.getElementById("orderItem").value.trim();
+      const buyerAddress = document.getElementById("buyerAddress").value.trim();
+      const buyerName = document.getElementById("buyerName").value.trim();
       const note = document.getElementById("orderNote").value.trim();
-      if (!buyerName || !buyerPhone || !item) return setMsg("ناو، مۆبایل و کەرەستە بنووسە.", "err");
+
+      if (!entries.length) return setMsg("کەرەستەیەک هەڵبژێرە.", "err");
+      if (!buyerPhone) return setMsg("تکایە ژمارە مۆبایل بنووسە؛ بەبێ ژمارە داواکاری نانێردرێت.", "err");
+
+      const itemText = entries.map(x => `${x.p.name} × ${x.qty}`).join(" | ");
+      const total = entries.reduce((s, x) => s + Number(x.p.price || 0) * x.qty, 0);
+
       try {
-        await addDoc(collection(db, "orders"), { buyerName, buyerPhone, item, note, createdAt: serverTimestamp() });
-        setMsg("داواکارییەکەت تۆمار کرا.");
-        ["buyerName", "buyerPhone", "orderItem", "orderNote"].forEach(id => document.getElementById(id).value = "");
-        document.getElementById("cartSummaryBox").style.display = "none";
+        await addDoc(collection(db, "orders"), {
+          buyerName,
+          buyerPhone,
+          address: buyerAddress || locationLink || "",
+          item: `${itemText} (${total.toLocaleString()} IQD)`,
+          note,
+          createdAt: serverTimestamp()
+        });
+        closeOrderModal();
         clearCart();
+        ["buyerPhone", "buyerAddress", "buyerName", "orderNote"].forEach(id => document.getElementById(id).value = "");
+        document.getElementById("locationStatus").textContent = "";
+        setMsg("داواکارییەکەت بە سەرکەوتوویی نێردرا.");
       } catch (e) {
         setMsg("هەڵە: " + e.message, "err");
       }
@@ -353,8 +487,9 @@
 
     window.ownerLogout = async () => {
       await signOut(auth);
+      currentMode = "gate";
       setMsg("چوویتە دەرەوە.");
-      showSection("shop");
+      applyModeUI();
     };
 
     window.addProduct = async () => {
@@ -401,10 +536,21 @@
         tbody.innerHTML = snap.docs.map(d => {
           const o = d.data();
           const dt = o.createdAt?.toDate ? o.createdAt.toDate().toLocaleString("ku") : "-";
-          return `<tr><td>${o.buyerName || ""}</td><td>${o.buyerPhone || ""}</td><td>${o.item || ""}</td><td>${o.note || ""}</td><td>${dt}</td><td><button class="danger" onclick="deleteOrder('${d.id}')">سڕینەوە</button></td></tr>`;
-        }).join("") || `<tr><td colspan="6">هیچ داواکارییەک نییە.</td></tr>`;
+          const addr = o.address
+            ? (o.address.startsWith("http") ? `<a href="${o.address}" target="_blank" style="color:#f59e0b;">کردنەوەی لۆکەیشن</a>` : o.address)
+            : "-";
+          return `<tr>
+            <td>${o.buyerName || "-"}</td>
+            <td>${o.buyerPhone || ""}</td>
+            <td>${o.item || ""}</td>
+            <td>${addr}</td>
+            <td>${o.note || "-"}</td>
+            <td>${dt}</td>
+            <td><button class="danger" onclick="deleteOrder('${d.id}')">سڕینەوە</button></td>
+          </tr>`;
+        }).join("") || `<tr><td colspan="7">هیچ داواکارییەک نییە.</td></tr>`;
       } catch (e) {
-        tbody.innerHTML = `<tr><td colspan="6">هەڵە: ${e.message}</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="7">هەڵە: ${e.message}</td></tr>`;
       }
     };
 
@@ -415,12 +561,15 @@
       document.getElementById("ownerDashboard").style.display = isOwner ? "block" : "none";
       document.getElementById("headerLogoutBtn").style.display = isOwner ? "inline-block" : "none";
       if (isOwner) {
+        currentMode = "owner";
+        applyModeUI();
         document.getElementById("ownerInfo").textContent = "چوونەژوورەوەی بەڕێوەبەر چالاکە";
+        await loadProducts();
         await loadOrders();
       }
     });
 
-    loadProducts();
+    applyModeUI();
   </script>
 </body>
 </html>
