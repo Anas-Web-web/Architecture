@@ -72,11 +72,12 @@
     .msg { padding: 12px 14px; border-radius: 10px; margin-bottom: 14px; font-size: .9rem; }
     .msg.ok { background: rgba(16,185,129,.15); border: 1px solid var(--ok); color: #a7f3d0; }
     .msg.err { background: rgba(239,68,68,.15); border: 1px solid var(--err); color: #fecaca; }
+    .tracker-wrap { display: none; flex-direction: column; gap: 12px; margin-bottom: 18px; }
+    .tracker-wrap.show { display: flex; }
     .tracker-card {
       background: var(--panel); border: 1px solid var(--border); border-radius: 18px;
-      padding: 16px; margin-bottom: 18px; display: none; flex-direction: column; gap: 12px;
+      padding: 16px; display: flex; flex-direction: column; gap: 12px;
     }
-    .tracker-card.show { display: flex; }
     .steps { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
     .step-item {
       background: var(--panel-2); border: 1px solid var(--border); border-radius: 14px;
@@ -227,22 +228,12 @@
     </section>
 
     <section id="shop" class="section">
-      <div id="customerTracker" class="tracker-card">
+      <div id="customerTrackerWrap" class="tracker-wrap">
         <div class="row" style="justify-content:space-between;">
-          <strong>دۆخی داواکارییەکەت</strong>
-          <button onclick="refreshTrackedOrder()">نوێکردنەوە</button>
+          <strong>داواکارییەکانت</strong>
+          <button onclick="subscribeCustomerOrders()">نوێکردنەوە</button>
         </div>
-        <div class="steps">
-          <div id="stepApproved" class="step-item">
-            <span class="dot"></span>
-            <span>داواکاریەکەت لە پەسەندکردن دایە</span>
-          </div>
-          <div id="stepDelivered" class="step-item">
-            <span class="dot"></span>
-            <span>داواکاریەکەت ڕادەست کرا</span>
-          </div>
-        </div>
-        <div id="ownerMessageBox" class="msg ok" style="margin:0; display:none;"></div>
+        <div id="customerOrdersList" class="orders-stack"></div>
       </div>
 
       <h2 style="margin:0 0 14px;">کەرەستەکانی ئەندازیاری</h2>
@@ -354,7 +345,7 @@
     } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
     import {
       getFirestore, collection, getDocs, addDoc, updateDoc, deleteDoc,
-      doc, query, where, orderBy, serverTimestamp
+      doc, query, where, orderBy, onSnapshot, serverTimestamp
     } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
     const OWNER_EMAIL = "anasyuns1212@gmail.com";
@@ -382,6 +373,7 @@
     let uploadedImageData = "";
     let currentView = "gate";
     let accountActionType = "";
+    let unsubOrders = null;
 
     const isOwnerUser = (user) =>
       Boolean(user && user.email && user.email.trim().toLowerCase() === OWNER_EMAIL);
@@ -427,6 +419,7 @@
 
     window.switchAccount = async () => {
       toggleDrawer(false);
+      if (unsubOrders) { unsubOrders(); unsubOrders = null; }
       await signOut(auth);
       currentView = "gate";
       applyUI();
@@ -436,6 +429,7 @@
       const u = auth.currentUser;
       if (!u) return;
       toggleDrawer(false);
+      if (unsubOrders) { unsubOrders(); unsubOrders = null; }
       try {
         await deleteUser(u);
         currentView = "gate";
@@ -489,7 +483,7 @@
     window.enterCustomerAuth = () => {
       currentView = auth.currentUser && !isOwnerUser(auth.currentUser) ? "shop" : "customerAuth";
       applyUI();
-      if (currentView === "shop") { loadProducts(); refreshTrackedOrder(); }
+      if (currentView === "shop") { loadProducts(); subscribeCustomerOrders(); }
     };
 
     window.enterOwnerAuth = () => { currentView = "owner"; applyUI(); };
@@ -555,42 +549,62 @@
 
     window.logoutAll = async () => {
       toggleDrawer(false);
+      if (unsubOrders) { unsubOrders(); unsubOrders = null; }
       await signOut(auth);
       currentView = "gate";
       setMsg("چوویتە دەرەوە.");
       applyUI();
     };
 
-    function renderTracker(data) {
-      const box = document.getElementById("customerTracker");
-      if (!data) { box.classList.remove("show"); return; }
-      box.classList.add("show");
-      const s1 = document.getElementById("stepApproved");
-      const s2 = document.getElementById("stepDelivered");
-      s1.classList.toggle("done", Boolean(data.approved));
-      s1.querySelector("span:last-child").textContent = data.approved
-        ? "پەسەندکراوە؛ لە ماوەیەکی کەم دەگاتە دەستت"
-        : "داواکاریەکەت لە پەسەندکردن دایە";
-      s2.classList.toggle("done", Boolean(data.delivered));
-      s2.querySelector("span:last-child").textContent = data.delivered
-        ? "داواکاریەکە ڕادەست کرا"
-        : "داواکاریەکەت ڕادەست کرا";
-      const msgEl = document.getElementById("ownerMessageBox");
-      if (data.ownerMessage) { msgEl.textContent = data.ownerMessage; msgEl.style.display = "block"; }
-      else msgEl.style.display = "none";
+    function renderCustomerOrders(orders) {
+      const wrap = document.getElementById("customerTrackerWrap");
+      const list = document.getElementById("customerOrdersList");
+      if (!orders || !orders.length) { wrap.classList.remove("show"); return; }
+      wrap.classList.add("show");
+      list.innerHTML = orders.map(o => {
+        const approved = Boolean(o.approved);
+        const delivered = Boolean(o.delivered);
+        return `
+          <div class="tracker-card">
+            <div class="row" style="justify-content:space-between;">
+              <strong>${o.item || "داواکاری"}</strong>
+              <span class="badge ${delivered || approved ? "ok" : ""}">${delivered ? "ڕادەست کرا" : (approved ? "پەسەندکراوە" : "چاوەڕوان")}</span>
+            </div>
+            <div class="steps">
+              <div class="step-item ${approved ? "done" : ""}">
+                <span class="dot"></span>
+                <span>${approved ? "پەسەندکراوە؛ لە ماوەیەکی کەم دەگاتە دەستت" : "داواکاریەکەت لە پەسەندکردن دایە"}</span>
+              </div>
+              <div class="step-item ${delivered ? "done" : ""}">
+                <span class="dot"></span>
+                <span>${delivered ? "داواکاریەکە ڕادەست کرا" : "داواکاریەکەت ڕادەست کرا"}</span>
+              </div>
+            </div>
+            ${o.ownerMessage ? `<div class="msg ok" style="margin:0;">${o.ownerMessage}</div>` : ""}
+          </div>
+        `;
+      }).join("");
     }
 
-    window.refreshTrackedOrder = async () => {
+    window.subscribeCustomerOrders = () => {
       const u = auth.currentUser;
-      if (!u) return renderTracker(null);
-      try {
-        const snap = await getDocs(query(collection(db, "orders"), where("buyerUid", "==", u.uid)));
-        if (snap.empty) return renderTracker(null);
-        const docs = snap.docs.map(d => d.data()).sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
-        renderTracker(docs[0]);
-      } catch {
-        renderTracker({ approved: false, delivered: false, ownerMessage: "" });
-      }
+      if (!u) return renderCustomerOrders([]);
+      if (unsubOrders) { unsubOrders(); unsubOrders = null; }
+      const qOrders = query(collection(db, "orders"), where("buyerUid", "==", u.uid));
+      unsubOrders = onSnapshot(
+        qOrders,
+        (snap) => {
+          const docs = snap.docs
+            .map(d => ({ id: d.id, ...d.data() }))
+            .sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
+          renderCustomerOrders(docs);
+        },
+        (err) => {
+          document.getElementById("customerTrackerWrap").classList.add("show");
+          document.getElementById("customerOrdersList").innerHTML =
+            `<div class="msg err" style="margin:0;">کێشەی دەسەڵاتی خوێندنەوەی داواکاری (Firestore Rules): ${err.message}</div>`;
+        }
+      );
     };
 
     function getCartEntries() {
@@ -756,8 +770,7 @@
         ["buyerPhone", "buyerAddress", "buyerName", "orderNote"].forEach(id => document.getElementById(id).value = "");
         document.getElementById("locationStatus").textContent = "";
         document.getElementById("openMapLink").style.display = "none";
-        renderTracker(orderPayload);
-        await refreshTrackedOrder();
+        subscribeCustomerOrders();
         setMsg("داواکارییەکەت بە سەرکەوتوویی نێردرا.");
       } catch (e) { setMsg("ناردنی داواکاری سەرکەوتوو نەبوو: " + e.message, "err"); }
     };
@@ -834,23 +847,16 @@
     };
 
     onAuthStateChanged(auth, async (user) => {
+      if (unsubOrders) { unsubOrders(); unsubOrders = null; }
       if (user && isOwnerUser(user)) {
-        if (!user.emailVerified) {
-          currentView = "owner";
-          applyUI();
-          return;
-        }
-        currentView = "owner";
-        applyUI();
-        await loadProducts();
-        await loadOrders();
+        if (!user.emailVerified) { currentView = "owner"; applyUI(); return; }
+        currentView = "owner"; applyUI();
+        await loadProducts(); await loadOrders();
         return;
       }
       if (user) {
-        currentView = "shop";
-        applyUI();
-        await loadProducts();
-        await refreshTrackedOrder();
+        currentView = "shop"; applyUI();
+        await loadProducts(); subscribeCustomerOrders();
         return;
       }
       if (currentView === "shop") currentView = "gate";
