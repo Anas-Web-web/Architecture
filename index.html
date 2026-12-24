@@ -33,6 +33,7 @@
       font-family: inherit; border-radius: 10px; border: 1px solid var(--border);
       background: var(--panel-2); color: var(--text); padding: 10px 12px; font-size: .92rem;
     }
+    input.invalid { border-color: var(--err); box-shadow: 0 0 0 1px var(--err); }
     button { cursor: pointer; font-weight: 600; }
     button:hover { border-color: var(--accent-2); }
     button.primary { background: linear-gradient(135deg, var(--accent), var(--accent-2)); color: #111; border: none; }
@@ -60,9 +61,7 @@
     .panel { max-width: 480px; margin: 0 auto; }
     .pass-wrap { position: relative; display: flex; align-items: center; }
     .pass-wrap input { width: 100%; padding-left: 44px; }
-    .eye-btn {
-      position: absolute; left: 6px; background: transparent; border: none; padding: 6px 8px; font-size: 1rem;
-    }
+    .eye-btn { position: absolute; left: 6px; background: transparent; border: none; padding: 6px 8px; font-size: 1rem; }
     .prod-img { width: 100%; height: 180px; object-fit: cover; border-radius: 12px; background: var(--panel-2); }
     .price { font-family: "IBM Plex Mono", monospace; color: var(--accent-2); font-weight: 700; }
     .muted { color: var(--muted); font-size: .88rem; }
@@ -122,6 +121,22 @@
       padding: 10px 12px; font-size: .9rem; display: flex; flex-direction: column; gap: 6px;
     }
     .upload-preview { width: 100%; max-height: 210px; object-fit: cover; border-radius: 12px; display: none; border: 1px solid var(--border); }
+    .drawer-backdrop {
+      position: fixed; inset: 0; background: rgba(0,0,0,.6); z-index: 60; display: none;
+    }
+    .drawer-backdrop.show { display: block; }
+    .drawer {
+      position: fixed; top: 0; left: 0; width: min(320px, 85vw); height: 100vh;
+      background: var(--panel); border-right: 1px solid var(--border); z-index: 70;
+      padding: 18px 14px; display: flex; flex-direction: column; gap: 10px;
+      transform: translateX(-100%); transition: transform .2s ease;
+    }
+    .drawer.show { transform: translateX(0); }
+    .drawer-item {
+      width: 100%; text-align: right; display: flex; align-items: center; gap: 10px;
+      padding: 13px 14px; border-radius: 12px; background: var(--panel-2);
+    }
+    .drawer-item.danger-text { color: #fca5a5; border-color: rgba(239,68,68,.45); }
   </style>
 </head>
 <body>
@@ -137,8 +152,32 @@
         <div class="brand-sub">ENGINEERING TOOLS</div>
       </div>
     </div>
-    <button id="headerLogoutBtn" class="danger" style="display:none;" onclick="logoutAll()">چوونەدەرەوە</button>
+    <button id="menuBtn" style="display:none; font-size:1.25rem; padding:6px 12px;" onclick="toggleDrawer(true)">☰</button>
   </header>
+
+  <div id="drawerBackdrop" class="drawer-backdrop" onclick="toggleDrawer(false)"></div>
+  <aside id="accountDrawer" class="drawer">
+    <div class="row" style="justify-content:space-between; margin-bottom:6px;">
+      <strong id="drawerUserLabel">هەژمار</strong>
+      <button onclick="toggleDrawer(false)">✕</button>
+    </div>
+    <button class="drawer-item" onclick="openAccountAction('name')">👤 گۆڕینی ناوی هەژمار</button>
+    <button class="drawer-item" onclick="openAccountAction('email')">✉️ گۆڕینی ئیمەیڵی هەژمار</button>
+    <button class="drawer-item" onclick="switchAccount()">🔄 گۆڕینی ئەکاونت (Switch)</button>
+    <button class="drawer-item danger-text" onclick="deleteAccount()">🗑️ سڕینەوەی هەژمار</button>
+    <button class="drawer-item danger-text" onclick="logoutAll()">🚪 چوونە دەرەوە لە هەژمار</button>
+  </aside>
+
+  <div id="accountModal" class="modal-backdrop" onclick="if(event.target===this) closeAccountModal()">
+    <div class="modal-box">
+      <div class="row" style="justify-content:space-between;">
+        <h3 id="accountModalTitle" style="margin:0;">نوێکردنەوەی هەژمار</h3>
+        <button onclick="closeAccountModal()">✕</button>
+      </div>
+      <input id="accountModalInput" placeholder="نرخی نوێ بنووسە..." />
+      <button class="primary" onclick="saveAccountAction()">پاشەکەوتکردن</button>
+    </div>
+  </div>
 
   <main>
     <div id="statusMsg"></div>
@@ -298,7 +337,8 @@
       <input id="buyerAddress" placeholder="لینکی ماپ یان ناونیشانی دەستی..." />
       <div id="locationStatus" class="muted"></div>
       <label>ناوی کڕیار *</label>
-      <input id="buyerName" required placeholder="ناوی سیانی (مەرجە)" />
+      <input id="buyerName" required placeholder="ناو" oninput="this.classList.remove('invalid')" />
+      <div id="buyerNameErr" class="muted" style="color:#fca5a5; display:none;">پڕی بکەوە</div>
       <label>ژمارە مۆبایل *</label>
       <input id="buyerPhone" type="tel" required placeholder="0770..." />
       <label>تێبینی (ئارەزوومەندانە)</label>
@@ -311,7 +351,8 @@
     import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
     import {
       getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword,
-      signOut, onAuthStateChanged, sendEmailVerification, sendPasswordResetEmail
+      signOut, onAuthStateChanged, sendEmailVerification, sendPasswordResetEmail,
+      updateProfile, updateEmail, deleteUser
     } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
     import {
       getFirestore, collection, getDocs, addDoc, updateDoc, deleteDoc,
@@ -342,12 +383,67 @@
     let locationLink = "";
     let uploadedImageData = "";
     let currentView = "gate";
+    let accountActionType = "";
 
     const isVerifiedOwner = (user) =>
       Boolean(user && user.email && user.email.trim().toLowerCase() === OWNER_EMAIL && user.emailVerified === true);
 
     const setMsg = (text, type = "ok") => {
       document.getElementById("statusMsg").innerHTML = `<div class="msg ${type}">${text}</div>`;
+    };
+
+    window.toggleDrawer = (open) => {
+      document.getElementById("drawerBackdrop").classList.toggle("show", open);
+      document.getElementById("accountDrawer").classList.toggle("show", open);
+    };
+
+    window.openAccountAction = (type) => {
+      toggleDrawer(false);
+      accountActionType = type;
+      const u = auth.currentUser;
+      document.getElementById("accountModalTitle").textContent =
+        type === "name" ? "گۆڕینی ناوی هەژمار" : "گۆڕینی ئیمەیڵی هەژمار";
+      document.getElementById("accountModalInput").value =
+        type === "name" ? (u?.displayName || "") : (u?.email || "");
+      document.getElementById("accountModal").classList.add("show");
+    };
+
+    window.closeAccountModal = () => document.getElementById("accountModal").classList.remove("show");
+
+    window.saveAccountAction = async () => {
+      const u = auth.currentUser;
+      const val = document.getElementById("accountModalInput").value.trim();
+      if (!u || !val) return;
+      try {
+        if (accountActionType === "name") {
+          await updateProfile(u, { displayName: val });
+          setMsg("ناوی هەژمار گۆڕدرا.");
+        } else {
+          await updateEmail(u, val);
+          setMsg("ئیمەیڵی هەژمار گۆڕدرا.");
+        }
+        closeAccountModal();
+        applyUI();
+      } catch (e) { setMsg("هەڵە: " + e.message, "err"); }
+    };
+
+    window.switchAccount = async () => {
+      toggleDrawer(false);
+      await signOut(auth);
+      currentView = "gate";
+      applyUI();
+    };
+
+    window.deleteAccount = async () => {
+      const u = auth.currentUser;
+      if (!u) return;
+      toggleDrawer(false);
+      try {
+        await deleteUser(u);
+        currentView = "gate";
+        setMsg("هەژمارەکە سڕایەوە.");
+        applyUI();
+      } catch (e) { setMsg("هەڵە لە سڕینەوەی هەژمار: " + e.message, "err"); }
     };
 
     window.togglePass = (inputId, btn) => {
@@ -384,10 +480,8 @@
       document.getElementById("mainHeader").classList.toggle("show", currentView !== "gate");
       document.getElementById("headerTitle").textContent =
         currentView === "owner" ? "پانێڵی بەڕێوەبەر" : "کەرەستەکانی ئەندازیاری";
-
-      document.getElementById("ownerLoginBox").style.display = ownerOk ? "none" : "block";
-      document.getElementById("ownerDashboard").style.display = ownerOk ? "block" : "none";
-      document.getElementById("headerLogoutBtn").style.display = (ownerOk || custOk) ? "inline-block" : "none";
+      document.getElementById("menuBtn").style.display = (ownerOk || custOk) ? "inline-block" : "none";
+      document.getElementById("drawerUserLabel").textContent = u?.displayName || u?.email || "هەژمار";
       updateCartBar();
     }
 
@@ -397,10 +491,7 @@
       if (currentView === "shop") { loadProducts(); refreshTrackedOrder(); }
     };
 
-    window.enterOwnerAuth = () => {
-      currentView = "owner";
-      applyUI();
-    };
+    window.enterOwnerAuth = () => { currentView = "owner"; applyUI(); };
 
     window.customerRegister = async () => {
       const email = document.getElementById("custRegEmail").value.trim();
@@ -408,8 +499,8 @@
       if (!email || pass.length < 6) return setMsg("ئیمەیڵ و پاسۆردی لانیکەم ٦ پیت بنووسە.", "err");
       try {
         await createUserWithEmailAndPassword(auth, email, pass);
-        setMsg("هەژمارەکەت دروست کرا و ڕاستەوخۆ چوویتە ژوورەوە.");
-      } catch (e) { setMsg("هەڵە لە دروستکردنی هەژمار: " + e.message, "err"); }
+        setMsg("هەژمارەکەت دروست کرا.");
+      } catch (e) { setMsg("هەڵە: " + e.message, "err"); }
     };
 
     window.customerLogin = async () => {
@@ -419,7 +510,7 @@
       try {
         await signInWithEmailAndPassword(auth, email, pass);
         setMsg("بەخێربێیت.");
-      } catch (e) { setMsg("هەڵە لە چوونەژوورەوە: " + e.message, "err"); }
+      } catch (e) { setMsg("هەڵە: " + e.message, "err"); }
     };
 
     window.ownerLogin = async () => {
@@ -432,12 +523,10 @@
         if (!cred.user.emailVerified) {
           await sendEmailVerification(cred.user);
           await signOut(auth);
-          return setMsg("لینکی ڤێریفای بۆ Gmail نێردرا؛ سەرەتا ڤێریفای بکە و پاشان بچۆ ژوورەوە.", "err");
+          return setMsg("لینکی ڤێریفای بۆ Gmail نێردرا؛ ڤێریفای بکە و دووبارە بچۆ ژوورەوە.", "err");
         }
         setMsg("بەخێربێیت بەڕێوەبەر.");
-      } catch {
-        setMsg("ناتوانیت داخڵ ببیت، تۆ بەڕێوەبەر نیت.", "err");
-      }
+      } catch { setMsg("ناتوانیت داخڵ ببیت، تۆ بەڕێوەبەر نیت.", "err"); }
     };
 
     window.ownerForgotPassword = async () => {
@@ -450,6 +539,7 @@
     };
 
     window.logoutAll = async () => {
+      toggleDrawer(false);
       await signOut(auth);
       currentView = "gate";
       setMsg("چوویتە دەرەوە.");
@@ -483,7 +573,9 @@
         if (snap.empty) return renderTracker(null);
         const docs = snap.docs.map(d => d.data()).sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
         renderTracker(docs[0]);
-      } catch { renderTracker(null); }
+      } catch {
+        renderTracker({ approved: false, delivered: false, ownerMessage: "" });
+      }
     };
 
     function getCartEntries() {
@@ -509,8 +601,7 @@
     window.changeQty = (id, delta) => {
       const next = (cart[id] || 0) + delta;
       if (next <= 0) delete cart[id]; else cart[id] = next;
-      renderProducts();
-      updateCartBar();
+      renderProducts(); updateCartBar();
     };
 
     window.clearCart = () => { cart = {}; locationLink = ""; renderProducts(); updateCartBar(); };
@@ -522,6 +613,8 @@
       document.getElementById("orderItemsPreview").innerHTML =
         entries.map(x => `<div>• ${x.p.name} × ${x.qty} (${(Number(x.p.price || 0) * x.qty).toLocaleString()} IQD)</div>`).join("") +
         `<div class="price" style="margin-top:4px;">کۆی گشتی: ${total.toLocaleString()} IQD</div>`;
+      document.getElementById("buyerName").classList.remove("invalid");
+      document.getElementById("buyerNameErr").style.display = "none";
       document.getElementById("orderModal").classList.add("show");
     };
 
@@ -539,7 +632,7 @@
           linkEl.href = locationLink; linkEl.style.display = "inline-block";
           st.textContent = "لۆکەیشنی گۆگڵ ماپ دانرا.";
         },
-        (err) => { st.textContent = `هەڵەی لۆکەیشن (${err.code}).`; },
+        (err) => { st.textContent = `هەڵەی لۆکەیشن (${err.code}): GPS و مۆڵەت چالاک بکە یان ناونیشان بنووسە.`; },
         { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 }
       );
     };
@@ -614,27 +707,38 @@
     window.submitOrder = async () => {
       const u = auth.currentUser;
       if (!u) return setMsg("سەرەتا بچۆ ژوورەوە.", "err");
-      const entries = getCartEntries();
-      const buyerName = document.getElementById("buyerName").value.trim();
+      const nameEl = document.getElementById("buyerName");
+      const nameErr = document.getElementById("buyerNameErr");
+      const buyerName = nameEl.value.trim();
       const buyerPhone = document.getElementById("buyerPhone").value.trim();
       const buyerAddress = document.getElementById("buyerAddress").value.trim();
       const note = document.getElementById("orderNote").value.trim();
+      const entries = getCartEntries();
+
+      if (!buyerName) {
+        nameEl.classList.add("invalid");
+        nameErr.style.display = "block";
+        nameEl.focus();
+        return;
+      }
       if (!entries.length) return setMsg("کەرەستەیەک هەڵبژێرە.", "err");
-      if (!buyerName) return setMsg("ناوی کڕیار مەرجە و دەبێت بنووسرێت.", "err");
       if (buyerPhone.length < 7) return setMsg("ژمارە مۆبایل مەرجە.", "err");
+
       const itemText = entries.map(x => `${x.p.name} × ${x.qty}`).join(" | ");
       const total = entries.reduce((s, x) => s + Number(x.p.price || 0) * x.qty, 0);
+      const orderPayload = {
+        buyerUid: u.uid, buyerEmail: u.email || "",
+        buyerName, buyerPhone, address: buyerAddress || locationLink || "",
+        item: `${itemText} (${total.toLocaleString()} IQD)`, note,
+        approved: false, delivered: false, ownerMessage: ""
+      };
       try {
-        await addDoc(collection(db, "orders"), {
-          buyerUid: u.uid, buyerEmail: u.email || "",
-          buyerName, buyerPhone, address: buyerAddress || locationLink || "",
-          item: `${itemText} (${total.toLocaleString()} IQD)`, note,
-          approved: false, delivered: false, ownerMessage: "", createdAt: serverTimestamp()
-        });
+        await addDoc(collection(db, "orders"), { ...orderPayload, createdAt: serverTimestamp() });
         closeOrderModal(); clearCart();
         ["buyerPhone", "buyerAddress", "buyerName", "orderNote"].forEach(id => document.getElementById(id).value = "");
         document.getElementById("locationStatus").textContent = "";
         document.getElementById("openMapLink").style.display = "none";
+        renderTracker(orderPayload);
         await refreshTrackedOrder();
         setMsg("داواکارییەکەت بە سەرکەوتوویی نێردرا.");
       } catch (e) { setMsg("ناردنی داواکاری سەرکەوتوو نەبوو: " + e.message, "err"); }
