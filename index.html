@@ -33,7 +33,7 @@
       font-family: inherit; border-radius: 10px; border: 1px solid var(--border);
       background: var(--panel-2); color: var(--text); padding: 10px 12px; font-size: .92rem;
     }
-    input.invalid { border-color: var(--err); box-shadow: 0 0 0 1px var(--err); }
+    input.invalid, textarea.invalid { border-color: var(--err); box-shadow: 0 0 0 1px var(--err); }
     button { cursor: pointer; font-weight: 600; }
     button:hover { border-color: var(--accent-2); }
     button.primary { background: linear-gradient(135deg, var(--accent), var(--accent-2)); color: #111; border: none; }
@@ -72,6 +72,7 @@
     }
     .price { font-family: "IBM Plex Mono", monospace; color: var(--accent-2); font-weight: 700; unicode-bidi: isolate; }
     .muted { color: var(--muted); font-size: .88rem; }
+    .field-err { color: #fca5a5; font-size: .84rem; display: none; }
     .qty-box {
       display: flex; align-items: center; justify-content: space-between;
       background: var(--panel-2); border: 1px solid var(--border); border-radius: 12px; padding: 6px 10px;
@@ -88,9 +89,9 @@
     .steps { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
     .step-item {
       background: var(--panel-2); border: 1px solid var(--border); border-radius: 14px;
-      padding: 12px; display: flex; align-items: center; gap: 10px;
+      padding: 12px; display: flex; align-items: flex-start; gap: 10px;
     }
-    .dot { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--muted); flex-shrink: 0; }
+    .dot { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--muted); flex-shrink: 0; margin-top: 2px; }
     .step-item.done { border-color: var(--ok); background: rgba(16,185,129,.12); }
     .step-item.done .dot { border-color: var(--ok); background: var(--ok); }
     .orders-stack { display: flex; flex-direction: column; gap: 14px; }
@@ -158,6 +159,7 @@
       padding: 13px 14px; border-radius: 12px; background: var(--panel-2);
     }
     .drawer-item.danger-text { color: #fca5a5; border-color: rgba(239,68,68,.45); }
+    .dt-box { font-family: "IBM Plex Mono", monospace; font-size: .82rem; color: var(--accent-2); direction: ltr; display: inline-block; }
   </style>
 </head>
 <body>
@@ -389,18 +391,20 @@
         <button onclick="closeOrderModal()">✕</button>
       </div>
       <div id="orderItemsPreview" class="items-preview"></div>
-      <label>ناونیشان / لۆکەیشن</label>
+      <label>ناونیشان / لۆکەیشن *</label>
       <div class="row">
-        <button type="button" class="primary" style="flex:1;" onclick="detectLocation()">📍 وەرگرتنی لۆکەیشن لە گۆگڵ ماپ</button>
+        <button id="locBtn" type="button" class="primary" style="flex:1;" onclick="detectLocation()">📍 وەرگرتنی لۆکەیشن لە گۆگڵ ماپ</button>
         <a id="openMapLink" href="#" target="_blank" style="display:none; padding:10px 12px; border-radius:10px; border:1px solid var(--accent-2); color:var(--accent-2); text-decoration:none; font-weight:600;">کردنەوە</a>
       </div>
-      <input id="buyerAddress" placeholder="لینکی ماپ یان ناونیشانی دەستی..." />
+      <input id="buyerAddress" required placeholder="لینکی ماپ یان ناونیشانی دەستی..." oninput="clearFieldError('buyerAddress', 'buyerAddressErr')" />
+      <div id="buyerAddressErr" class="field-err">پڕی بکەوە</div>
       <div id="locationStatus" class="muted"></div>
       <label>ناوی کڕیار *</label>
-      <input id="buyerName" required placeholder="ناو" oninput="this.classList.remove('invalid')" />
-      <div id="buyerNameErr" class="muted" style="color:#fca5a5; display:none;">پڕی بکەوە</div>
+      <input id="buyerName" required placeholder="ناو" oninput="clearFieldError('buyerName', 'buyerNameErr')" />
+      <div id="buyerNameErr" class="field-err">پڕی بکەوە</div>
       <label>ژمارە مۆبایل *</label>
-      <input id="buyerPhone" type="tel" required placeholder="0770..." />
+      <input id="buyerPhone" type="tel" required placeholder="0770..." oninput="clearFieldError('buyerPhone', 'buyerPhoneErr')" />
+      <div id="buyerPhoneErr" class="field-err">پڕی بکەوە</div>
       <label>تێبینی (ئارەزوومەندانە)</label>
       <textarea id="orderNote" rows="2" placeholder="ئەگەر تێبینیت هەیە بینووسە..."></textarea>
       <button class="primary" onclick="submitOrder()">ناردنی داواکاری</button>
@@ -451,6 +455,46 @@
     const normalizeEmail = (e) => (e || "").trim().toLowerCase();
     const isOwnerUser = (user) =>
       Boolean(user && normalizeEmail(user.email) === OWNER_EMAIL);
+
+    function formatDateTimeCustom(dateObj = new Date()) {
+      const d = dateObj instanceof Date ? dateObj : new Date(dateObj);
+      if (Number.isNaN(d.getTime())) return "";
+      const day = String(d.getDate()).padStart(2, "0");
+      const month = String(d.getMonth() + 1).padStart(2, "0");
+      const year = d.getFullYear();
+
+      let hours = d.getHours();
+      const minutes = String(d.getMinutes()).padStart(2, "0");
+      const ampm = hours >= 12 ? "PM" : "AM";
+      hours = hours % 12;
+      if (hours === 0) hours = 12;
+
+      const timeStr = `${hours}:${minutes}${ampm}`;
+      const dateStr = `${day}\\${month}\\${year}`;
+      return `${timeStr} | ${dateStr}`;
+    }
+
+    function formatDateTimeLines(dateObj = new Date()) {
+      const d = dateObj instanceof Date ? dateObj : new Date(dateObj);
+      if (Number.isNaN(d.getTime())) return "";
+      const day = String(d.getDate()).padStart(2, "0");
+      const month = String(d.getMonth() + 1).padStart(2, "0");
+      const year = d.getFullYear();
+
+      let hours = d.getHours();
+      const minutes = String(d.getMinutes()).padStart(2, "0");
+      const ampm = hours >= 12 ? "PM" : "AM";
+      hours = hours % 12;
+      if (hours === 0) hours = 12;
+
+      return `${hours}:${minutes}${ampm} — ${day}\\${month}\\${year}`;
+    }
+
+    window.clearFieldError = (inputId, errId) => {
+      document.getElementById(inputId)?.classList.remove("invalid");
+      const errEl = document.getElementById(errId);
+      if (errEl) errEl.style.display = "none";
+    };
 
     const setMsg = (text, type = "ok") => {
       document.getElementById("statusMsg").innerHTML = `<div class="msg ${type}">${text}</div>`;
@@ -833,6 +877,12 @@
       }</div>`;
     }
 
+    function getOrderCreatedDisplay(o) {
+      if (o.createdAtFormatted) return o.createdAtFormatted;
+      if (o.createdAt?.toDate) return formatDateTimeLines(o.createdAt.toDate());
+      return "-";
+    }
+
     function renderCustomerOrders(orders) {
       const wrap = document.getElementById("customerTrackerWrap");
       const list = document.getElementById("customerOrdersList");
@@ -846,18 +896,24 @@
       list.innerHTML = activeOrders.map(o => {
         const approved = Boolean(o.approved);
         const { itemsList, totalText } = parseOrderParts(o);
+        const createdDisp = getOrderCreatedDisplay(o);
+        const approvedDisp = o.approvedAtFormatted || (o.approvedAt?.toDate ? formatDateTimeLines(o.approvedAt.toDate()) : "");
         return `
           <div class="tracker-card">
             <div class="row" style="justify-content:space-between;">
               <strong>داواکارییەکەت</strong>
               <span class="badge ${approved ? "ok" : ""}">${approved ? "پەسەندکراوە" : "چاوەڕوان"}</span>
             </div>
+            <div class="muted">کاتی داواکردن: <span class="dt-box">${escapeHtml(createdDisp)}</span></div>
             ${renderItemsListHtml(itemsList)}
             <div class="muted">نرخی گشتی: <span class="price">${escapeHtml(totalText)}</span></div>
             <div class="steps">
               <div class="step-item ${approved ? "done" : ""}">
                 <span class="dot"></span>
-                <span>${approved ? "پەسەندکراوە؛ لە ماوەیەکی کەم دەگاتە دەستت." : "داواکاریەکەت لە پەسەندکردن دایە"}</span>
+                <div>
+                  <div>${approved ? "پەسەندکراوە؛ لە ماوەیەکی کەم دەگاتە دەستت." : "داواکاریەکەت لە پەسەندکردن دایە"}</div>
+                  ${approved && approvedDisp ? `<div class="muted" style="margin-top:4px;">پەسەندکرا لە: <span class="dt-box">${escapeHtml(approvedDisp)}</span></div>` : ""}
+                </div>
               </div>
               <div class="step-item">
                 <span class="dot"></span>
@@ -929,8 +985,11 @@
           return `<div>• ${escapeHtml(x.p.name)} (${x.qty}) = <span class="price" dir="ltr">${(unit * x.qty).toLocaleString()} IQD</span></div>`;
         }).join("") +
         `<div class="price" style="margin-top:4px;">کۆی گشتی: ${total.toLocaleString()} IQD</div>`;
-      document.getElementById("buyerName").classList.remove("invalid");
-      document.getElementById("buyerNameErr").style.display = "none";
+
+      clearFieldError("buyerAddress", "buyerAddressErr");
+      clearFieldError("buyerName", "buyerNameErr");
+      clearFieldError("buyerPhone", "buyerPhoneErr");
+
       const u = auth.currentUser;
       if (u?.displayName && !document.getElementById("buyerName").value.trim()) {
         document.getElementById("buyerName").value = u.displayName;
@@ -940,24 +999,55 @@
 
     window.closeOrderModal = () => document.getElementById("orderModal").classList.remove("show");
 
-    window.detectLocation = () => {
+    function requestPositionPromise(options) {
+      return new Promise((resolve, reject) => {
+        navigator.geolocation.getCurrentPosition(resolve, reject, options);
+      });
+    }
+
+    window.detectLocation = async () => {
       const st = document.getElementById("locationStatus");
       const linkEl = document.getElementById("openMapLink");
-      if (!navigator.geolocation) return (st.textContent = "مۆبایلەکەت پشتگیری لۆکەیشن ناکات؛ ناونیشانەکەت بە دەست بنووسە.");
+      const btn = document.getElementById("locBtn");
+
+      if (!navigator.geolocation) {
+        st.textContent = "مۆبایلەکەت پشتگیری GPS ناکات؛ ناونیشانەکەت بە دەست بنووسە.";
+        return;
+      }
+      if (location.protocol !== "https:" && location.hostname !== "localhost" && location.hostname !== "127.0.0.1") {
+        st.textContent = "بۆ وەرگرتنی GPS پێویستە سایتەکە HTTPS بێت؛ ناونیشانەکەت بە دەست بنووسە.";
+        return;
+      }
+
+      btn.disabled = true;
       st.textContent = "جەنگی وەرگرتنی لۆکەیشنە...";
-      navigator.geolocation.getCurrentPosition(
-        (pos) => {
-          const { latitude, longitude } = pos.coords;
-          locationLink = `https://maps.google.com/?q=${latitude},${longitude}`;
-          const addr = document.getElementById("buyerAddress");
-          if (!addr.value.trim()) addr.value = locationLink;
-          linkEl.href = locationLink;
-          linkEl.style.display = "inline-block";
-          st.textContent = "لۆکەیشن وەرگیرا.";
-        },
-        () => { st.textContent = "لۆکەیشن ڕەتکرایەوە؛ دەتوانیت ناونیشانەکەت بنووسیت."; },
-        { enableHighAccuracy: true, timeout: 10000 }
-      );
+
+      try {
+        let pos;
+        try {
+          pos = await requestPositionPromise({ enableHighAccuracy: false, timeout: 8000, maximumAge: 60000 });
+        } catch {
+          pos = await requestPositionPromise({ enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
+        }
+        const { latitude, longitude } = pos.coords;
+        locationLink = `https://maps.google.com/?q=${latitude.toFixed(6)},${longitude.toFixed(6)}`;
+        const addr = document.getElementById("buyerAddress");
+        addr.value = locationLink;
+        clearFieldError("buyerAddress", "buyerAddressErr");
+        linkEl.href = locationLink;
+        linkEl.style.display = "inline-block";
+        st.textContent = "لۆکەیشن بە سەرکەوتوویی وەرگیرا.";
+      } catch (err) {
+        if (err?.code === 1) {
+          st.textContent = "مۆڵەتی لۆکەیشن ڕەتکرایەوە؛ لە Settingsـی براوزەر چالاکی بکە یان ناونیشانەکەت بنووسە.";
+        } else if (err?.code === 2) {
+          st.textContent = "سیگناڵی GPS بەردەست نەبوو؛ ناونیشانەکەت بە دەست بنووسە.";
+        } else {
+          st.textContent = "کاتی وەرگرتنی لۆکەیشن تەواو بوو؛ ناونیشانەکەت بە دەست بنووسە.";
+        }
+      } finally {
+        btn.disabled = false;
+      }
     };
 
     function compressImageFile(file) {
@@ -1031,22 +1121,38 @@
     window.submitOrder = async () => {
       const u = auth.currentUser;
       if (!u) return setMsg("سەرەتا بچۆ ژوورەوە.", "err");
+
+      const addrEl = document.getElementById("buyerAddress");
       const nameEl = document.getElementById("buyerName");
-      const nameErr = document.getElementById("buyerNameErr");
+      const phoneEl = document.getElementById("buyerPhone");
+
+      const buyerAddress = addrEl.value.trim();
       const buyerName = nameEl.value.trim();
-      const buyerPhone = document.getElementById("buyerPhone").value.trim();
-      const buyerAddress = document.getElementById("buyerAddress").value.trim();
+      const buyerPhone = phoneEl.value.trim();
       const note = document.getElementById("orderNote").value.trim();
       const entries = getCartEntries();
 
+      let hasError = false;
+      if (!buyerAddress) {
+        addrEl.classList.add("invalid");
+        document.getElementById("buyerAddressErr").style.display = "block";
+        if (!hasError) addrEl.focus();
+        hasError = true;
+      }
       if (!buyerName) {
         nameEl.classList.add("invalid");
-        nameErr.style.display = "block";
-        nameEl.focus();
-        return;
+        document.getElementById("buyerNameErr").style.display = "block";
+        if (!hasError) nameEl.focus();
+        hasError = true;
       }
+      if (buyerPhone.length < 7) {
+        phoneEl.classList.add("invalid");
+        document.getElementById("buyerPhoneErr").style.display = "block";
+        if (!hasError) phoneEl.focus();
+        hasError = true;
+      }
+      if (hasError) return;
       if (!entries.length) return setMsg("کەرەستەیەک هەڵبژێرە.", "err");
-      if (buyerPhone.length < 7) return setMsg("ژمارە مۆبایل مەرجە.", "err");
 
       const itemText = entries.map(x => {
         const unit = Number(x.p.price || 0);
@@ -1054,6 +1160,8 @@
       }).join(" || ");
       const total = entries.reduce((s, x) => s + Number(x.p.price || 0) * x.qty, 0);
       const totalText = `${total.toLocaleString()} IQD`;
+      const nowFormatted = formatDateTimeLines(new Date());
+
       const orderPayload = {
         buyerUid: u.uid, buyerEmail: u.email || "",
         buyerName, buyerPhone, address: buyerAddress || locationLink || "",
@@ -1061,7 +1169,10 @@
         totalText,
         item: `${itemText} (${totalText})`,
         note,
-        approved: false, delivered: false, ownerMessage: ""
+        createdAtFormatted: nowFormatted,
+        approved: false, approvedAtFormatted: "",
+        delivered: false, deliveredAtFormatted: "",
+        ownerMessage: ""
       };
       try {
         await addDoc(collection(db, "orders"), { ...orderPayload, createdAt: serverTimestamp() });
@@ -1097,15 +1208,24 @@
     window.approveOrderWithMessage = async (id) => {
       if (!auth.currentUser || !isOwnerUser(auth.currentUser)) return;
       const text = (document.getElementById("msg-" + id)?.value || "").trim();
-      await updateDoc(doc(db, "orders", id), { approved: true, ownerMessage: text });
-      setMsg(text ? "پەسەند کرا و مەسج نێردرا." : "پەسەند کرا.");
+      const approvedAtFormatted = formatDateTimeLines(new Date());
+      await updateDoc(doc(db, "orders", id), {
+        approved: true,
+        approvedAtFormatted,
+        ownerMessage: text
+      });
+      setMsg(text ? `پەسەند کرا (${approvedAtFormatted}) و مەسج نێردرا.` : `پەسەند کرا (${approvedAtFormatted}).`);
       await loadOrders();
     };
 
     window.markOrderDelivered = async (id) => {
       if (!auth.currentUser || !isOwnerUser(auth.currentUser)) return;
-      await updateDoc(doc(db, "orders", id), { delivered: true });
-      setMsg("ڕادەست کرا و گواسترایەوە بۆ داواکارییە ڕادەستکراوەکان.");
+      const deliveredAtFormatted = formatDateTimeLines(new Date());
+      await updateDoc(doc(db, "orders", id), {
+        delivered: true,
+        deliveredAtFormatted
+      });
+      setMsg(`ڕادەست کرا (${deliveredAtFormatted}) و گواسترایەوە بۆ داواکارییە ڕادەستکراوەکان.`);
       await loadOrders();
       await loadDeliveredOrders();
     };
@@ -1125,6 +1245,13 @@
         : "-";
       const badge = o.delivered ? `<span class="badge ok">ڕادەست کرا</span>`
         : (o.approved ? `<span class="badge ok">پەسەندکراوە</span>` : `<span class="badge">چاوەڕوان</span>`);
+      const createdDisp = getOrderCreatedDisplay(o);
+      const approvedHtml = o.approved && o.approvedAtFormatted
+        ? `<div class="order-line"><strong>پەسەندکرا لە:</strong> <span class="dt-box">${escapeHtml(o.approvedAtFormatted)}</span></div>`
+        : "";
+      const deliveredHtml = o.delivered && o.deliveredAtFormatted
+        ? `<div class="order-line"><strong>ڕادەستکرا لە:</strong> <span class="dt-box">${escapeHtml(o.deliveredAtFormatted)}</span></div>`
+        : "";
       const noteHtml = o.note ? `<div class="order-line"><strong>٦. تێبینی:</strong> ${escapeHtml(o.note)}</div>` : "";
       const msgHtml = o.ownerMessage ? `<div class="msg ok" style="margin:0;">مەسجی بەڕێوەبەر: ${escapeHtml(o.ownerMessage)}</div>` : "";
       const actionsHtml = isDeliveredView
@@ -1147,6 +1274,7 @@
             <div class="order-line"><strong>١. ناو:</strong> ${escapeHtml(o.buyerName || "-")}</div>
             ${badge}
           </div>
+          <div class="order-line"><strong>کاتی داواکردن:</strong> <span class="dt-box">${escapeHtml(createdDisp)}</span></div>
           <div class="order-line">
             <strong>٢. داواکراو:</strong>
             ${renderItemsListHtml(itemsList)}
@@ -1155,6 +1283,8 @@
           <div class="order-line"><strong>٤. لۆکەیشن:</strong> ${addr}</div>
           <div class="order-line"><strong>٥. مۆبایل:</strong> ${escapeHtml(o.buyerPhone || "-")}</div>
           ${noteHtml}
+          ${approvedHtml}
+          ${deliveredHtml}
           ${msgHtml}
           ${actionsHtml}
         </div>`;
