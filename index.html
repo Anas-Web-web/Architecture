@@ -184,6 +184,7 @@
     </div>
     <button class="drawer-item" onclick="openAccountAction('name')">👤 گۆڕینی ناوی هەژمار</button>
     <button id="drawerEmailBtn" class="drawer-item" onclick="openAccountAction('email')">✉️ گۆڕینی ئیمەیڵی هەژمار</button>
+    <button id="drawerDeliveredBtn" class="drawer-item" onclick="openDeliveredSection()">📦 داواکارییە ڕادەستکراوەکان</button>
     <button id="drawerSwitchBtn" class="drawer-item" onclick="switchAccount()">🔄 گۆڕینی ئەکاونت (Switch)</button>
     <button id="drawerDeleteBtn" class="drawer-item danger-text" onclick="deleteAccount()">🗑️ سڕینەوەی هەژمار</button>
     <button class="drawer-item danger-text" onclick="logoutAll()">🚪 چوونە دەرەوە لە هەژمار</button>
@@ -343,6 +344,17 @@
           <div id="ordersStack" class="orders-stack"></div>
         </div>
 
+        <div id="admin-tab-delivered" class="admin-tab-panel">
+          <div class="row" style="justify-content:space-between; margin-bottom:12px;">
+            <h3 style="margin:0;">داواکارییە ڕادەستکراوەکان</h3>
+            <div class="row">
+              <button onclick="switchAdminTab('orders')">گەڕانەوە بۆ داواکراوەکان</button>
+              <button onclick="loadDeliveredOrders()">نوێکردنەوە</button>
+            </div>
+          </div>
+          <div id="deliveredOrdersStack" class="orders-stack"></div>
+        </div>
+
         <div id="admin-tab-products" class="admin-tab-panel">
           <div class="row" style="justify-content:space-between; margin-bottom:12px;">
             <h3 style="margin:0;">کەرەستەکان</h3>
@@ -463,6 +475,15 @@
     window.toggleDrawer = (open) => {
       document.getElementById("drawerBackdrop").classList.toggle("show", open);
       document.getElementById("accountDrawer").classList.toggle("show", open);
+    };
+
+    window.openDeliveredSection = async () => {
+      toggleDrawer(false);
+      if (!auth.currentUser || !isOwnerUser(auth.currentUser)) return;
+      currentView = "owner";
+      applyUI();
+      switchAdminTab("delivered");
+      await loadDeliveredOrders();
     };
 
     function hideAllModalBoxes() {
@@ -664,6 +685,7 @@
         ? getCustomerDisplayName(u)
         : (u?.displayName || u?.email || "هەژمار");
 
+      document.getElementById("drawerDeliveredBtn").style.display = ownerOk ? "flex" : "none";
       document.getElementById("drawerSwitchBtn").style.display = ownerOk ? "flex" : "none";
       document.getElementById("drawerEmailBtn").style.display = custOk ? "flex" : "none";
       document.getElementById("drawerDeleteBtn").style.display = custOk ? "flex" : "none";
@@ -736,6 +758,7 @@
         applyUI();
         await loadProducts();
         await loadOrders();
+        await loadDeliveredOrders();
         setMsg("بەخێربێیت بەڕێوەبەر.");
       } catch (e) {
         if (e?.code === "auth/invalid-credential" || e?.code === "auth/wrong-password") {
@@ -1082,52 +1105,82 @@
     window.markOrderDelivered = async (id) => {
       if (!auth.currentUser || !isOwnerUser(auth.currentUser)) return;
       await updateDoc(doc(db, "orders", id), { delivered: true });
-      setMsg("ڕادەست کرا."); await loadOrders();
+      setMsg("ڕادەست کرا و گواسترایەوە بۆ داواکارییە ڕادەستکراوەکان.");
+      await loadOrders();
+      await loadDeliveredOrders();
     };
 
     window.deleteOrder = async (id) => {
       if (!auth.currentUser || !isOwnerUser(auth.currentUser)) return;
-      await deleteDoc(doc(db, "orders", id)); await loadOrders();
+      await deleteDoc(doc(db, "orders", id));
+      await loadOrders();
+      await loadDeliveredOrders();
     };
+
+    function buildOrderCardHtml(d, isDeliveredView) {
+      const o = d.data();
+      const { itemsList, totalText } = parseOrderParts(o);
+      const addr = o.address
+        ? (o.address.startsWith("http") ? `<a href="${escapeHtml(o.address)}" target="_blank" style="color:#f59e0b;">گۆگڵ ماپ</a>` : escapeHtml(o.address))
+        : "-";
+      const badge = o.delivered ? `<span class="badge ok">ڕادەست کرا</span>`
+        : (o.approved ? `<span class="badge ok">پەسەندکراوە</span>` : `<span class="badge">چاوەڕوان</span>`);
+      const noteHtml = o.note ? `<div class="order-line"><strong>٦. تێبینی:</strong> ${escapeHtml(o.note)}</div>` : "";
+      const msgHtml = o.ownerMessage ? `<div class="msg ok" style="margin:0;">مەسجی بەڕێوەبەر: ${escapeHtml(o.ownerMessage)}</div>` : "";
+      const actionsHtml = isDeliveredView
+        ? `
+          <div class="row">
+            <button class="danger" onclick="deleteOrder('${d.id}')">سڕینەوە</button>
+          </div>
+        `
+        : `
+          <input id="msg-${d.id}" value="" placeholder="مەسج بۆ کڕیار (ئارەزوومەندانە)..." />
+          <div class="row">
+            <button class="ok-btn" onclick="approveOrderWithMessage('${d.id}')">پەسەندکردن و مەسج</button>
+            <button class="primary" onclick="markOrderDelivered('${d.id}')">ڕادەست کرا</button>
+            <button class="danger" onclick="deleteOrder('${d.id}')">سڕینەوە</button>
+          </div>
+        `;
+      return `
+        <div class="order-card">
+          <div class="row" style="justify-content:space-between;">
+            <div class="order-line"><strong>١. ناو:</strong> ${escapeHtml(o.buyerName || "-")}</div>
+            ${badge}
+          </div>
+          <div class="order-line">
+            <strong>٢. داواکراو:</strong>
+            ${renderItemsListHtml(itemsList)}
+          </div>
+          <div class="order-line"><strong>٣. نرخی گشتی:</strong> <span class="price">${escapeHtml(totalText)}</span></div>
+          <div class="order-line"><strong>٤. لۆکەیشن:</strong> ${addr}</div>
+          <div class="order-line"><strong>٥. مۆبایل:</strong> ${escapeHtml(o.buyerPhone || "-")}</div>
+          ${noteHtml}
+          ${msgHtml}
+          ${actionsHtml}
+        </div>`;
+    }
 
     window.loadOrders = async () => {
       if (!auth.currentUser || !isOwnerUser(auth.currentUser)) return;
       const stack = document.getElementById("ordersStack");
       try {
         const snap = await getDocs(query(collection(db, "orders"), orderBy("createdAt", "desc")));
-        stack.innerHTML = snap.docs.length
-          ? snap.docs.map(d => {
-              const o = d.data();
-              const { itemsList, totalText } = parseOrderParts(o);
-              const addr = o.address
-                ? (o.address.startsWith("http") ? `<a href="${escapeHtml(o.address)}" target="_blank" style="color:#f59e0b;">گۆگڵ ماپ</a>` : escapeHtml(o.address))
-                : "-";
-              const badge = o.delivered ? `<span class="badge ok">ڕادەست کرا</span>`
-                : (o.approved ? `<span class="badge ok">پەسەندکراوە</span>` : `<span class="badge">چاوەڕوان</span>`);
-              const noteHtml = o.note ? `<div class="order-line"><strong>٦. تێبینی:</strong> ${escapeHtml(o.note)}</div>` : "";
-              return `
-                <div class="order-card">
-                  <div class="row" style="justify-content:space-between;">
-                    <div class="order-line"><strong>١. ناو:</strong> ${escapeHtml(o.buyerName || "-")}</div>
-                    ${badge}
-                  </div>
-                  <div class="order-line">
-                    <strong>٢. داواکراو:</strong>
-                    ${renderItemsListHtml(itemsList)}
-                  </div>
-                  <div class="order-line"><strong>٣. نرخی گشتی:</strong> <span class="price">${escapeHtml(totalText)}</span></div>
-                  <div class="order-line"><strong>٤. لۆکەیشن:</strong> ${addr}</div>
-                  <div class="order-line"><strong>٥. مۆبایل:</strong> ${escapeHtml(o.buyerPhone || "-")}</div>
-                  ${noteHtml}
-                  <input id="msg-${d.id}" value="" placeholder="مەسج بۆ کڕیار (ئارەزوومەندانە)..." />
-                  <div class="row">
-                    <button class="ok-btn" onclick="approveOrderWithMessage('${d.id}')">پەسەندکردن و مەسج</button>
-                    <button class="primary" onclick="markOrderDelivered('${d.id}')">ڕادەست کرا</button>
-                    <button class="danger" onclick="deleteOrder('${d.id}')">سڕینەوە</button>
-                  </div>
-                </div>`;
-            }).join("")
-          : `<div class="muted">هیچ داواکارییەک نییە.</div>`;
+        const pendingDocs = snap.docs.filter(d => !d.data().delivered);
+        stack.innerHTML = pendingDocs.length
+          ? pendingDocs.map(d => buildOrderCardHtml(d, false)).join("")
+          : `<div class="muted">هیچ داواکارییەکی چاوەڕوان نییە.</div>`;
+      } catch (e) { stack.innerHTML = `<div class="msg err">هەڵە: ${escapeHtml(e.message)}</div>`; }
+    };
+
+    window.loadDeliveredOrders = async () => {
+      if (!auth.currentUser || !isOwnerUser(auth.currentUser)) return;
+      const stack = document.getElementById("deliveredOrdersStack");
+      try {
+        const snap = await getDocs(query(collection(db, "orders"), orderBy("createdAt", "desc")));
+        const deliveredDocs = snap.docs.filter(d => Boolean(d.data().delivered));
+        stack.innerHTML = deliveredDocs.length
+          ? deliveredDocs.map(d => buildOrderCardHtml(d, true)).join("")
+          : `<div class="muted">هیچ داواکارییەکی ڕادەستکراو نییە.</div>`;
       } catch (e) { stack.innerHTML = `<div class="msg err">هەڵە: ${escapeHtml(e.message)}</div>`; }
     };
 
@@ -1136,7 +1189,7 @@
       if (user && isOwnerUser(user)) {
         if (!user.emailVerified) { currentView = "owner"; applyUI(); return; }
         currentView = "owner"; applyUI();
-        await loadProducts(); await loadOrders();
+        await loadProducts(); await loadOrders(); await loadDeliveredOrders();
         return;
       }
       if (user) {
