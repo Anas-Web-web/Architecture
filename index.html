@@ -764,7 +764,7 @@
 
       const itemText = entries.map(x => {
         const unit = Number(x.p.price || 0);
-        return `${x.p.name} × ${x.qty} (نرخی تاک: ${unit.toLocaleString()} IQD)`;
+        return `${x.p.name} × ${x.qty} (تاک: ${unit.toLocaleString()} IQD | کۆ: ${(unit * x.qty).toLocaleString()} IQD)`;
       }).join(" | ");
       const total = entries.reduce((s, x) => s + Number(x.p.price || 0) * x.qty, 0);
       const totalText = `${total.toLocaleString()} IQD`;
@@ -861,7 +861,7 @@
                   <div class="order-line"><strong>٤. لۆکەیشن:</strong> ${addr}</div>
                   <div class="order-line"><strong>٥. مۆبایل:</strong> ${o.buyerPhone || "-"}</div>
                   ${noteHtml}
-                  <input id="msg-${d.id}" value="${(o.ownerMessage || "").replace(/"/g, "&quot;")}" placeholder="مەسج (ئارەزوومەندانە)..." />
+                  <input id="msg-${d.id}" value="" placeholder="مەسج بۆ کڕیار (ئارەزوومەندانە)..." />
                   <div class="row">
                     <button class="ok-btn" onclick="approveOrderWithMessage('${d.id}')">پەسەندکردن و مەسج</button>
                     <button class="primary" onclick="markOrderDelivered('${d.id}')">ڕادەست کرا</button>
