@@ -33,7 +33,7 @@
       font-family: inherit; border-radius: 10px; border: 1px solid var(--border);
       background: var(--panel-2); color: var(--text); padding: 10px 12px; font-size: .92rem;
     }
-    input.invalid, textarea.invalid { border-color: var(--err); box-shadow: 0 0 0 1px var(--err); }
+    input.invalid, textarea.invalid { border-color: var(--err); box-shadow: 0 0 0 2px rgba(239,68,68,.35); }
     button { cursor: pointer; font-weight: 600; }
     button:hover { border-color: var(--accent-2); }
     button.primary { background: linear-gradient(135deg, var(--accent), var(--accent-2)); color: #111; border: none; }
@@ -72,7 +72,7 @@
     }
     .price { font-family: "IBM Plex Mono", monospace; color: var(--accent-2); font-weight: 700; unicode-bidi: isolate; }
     .muted { color: var(--muted); font-size: .88rem; }
-    .field-err { color: #fca5a5; font-size: .84rem; display: none; }
+    .field-err { color: #fca5a5; font-size: .84rem; display: none; margin-top: -4px; }
     .qty-box {
       display: flex; align-items: center; justify-content: space-between;
       background: var(--panel-2); border: 1px solid var(--border); border-radius: 12px; padding: 6px 10px;
@@ -396,18 +396,18 @@
         <button id="locBtn" type="button" class="primary" style="flex:1;" onclick="detectLocation()">📍 وەرگرتنی لۆکەیشن لە گۆگڵ ماپ</button>
         <a id="openMapLink" href="#" target="_blank" style="display:none; padding:10px 12px; border-radius:10px; border:1px solid var(--accent-2); color:var(--accent-2); text-decoration:none; font-weight:600;">کردنەوە</a>
       </div>
-      <input id="buyerAddress" required placeholder="لینکی ماپ یان ناونیشانی دەستی..." oninput="clearFieldError('buyerAddress', 'buyerAddressErr')" />
-      <div id="buyerAddressErr" class="field-err">پڕی بکەوە</div>
+      <input id="buyerAddress" placeholder="لینکی ماپ یان ناونیشانی دەستی..." oninput="clearFieldError('buyerAddress', 'buyerAddressErr')" />
+      <div id="buyerAddressErr" class="field-err">تکایە ناونیشان دابنێ</div>
       <div id="locationStatus" class="muted"></div>
       <label>ناوی کڕیار *</label>
-      <input id="buyerName" required placeholder="ناو" oninput="clearFieldError('buyerName', 'buyerNameErr')" />
-      <div id="buyerNameErr" class="field-err">پڕی بکەوە</div>
+      <input id="buyerName" placeholder="ناو" oninput="clearFieldError('buyerName', 'buyerNameErr')" />
+      <div id="buyerNameErr" class="field-err">تکایە ناو دابنێ</div>
       <label>ژمارە مۆبایل *</label>
-      <input id="buyerPhone" type="tel" required placeholder="0770..." oninput="clearFieldError('buyerPhone', 'buyerPhoneErr')" />
-      <div id="buyerPhoneErr" class="field-err">پڕی بکەوە</div>
+      <input id="buyerPhone" type="tel" placeholder="0770..." oninput="clearFieldError('buyerPhone', 'buyerPhoneErr')" />
+      <div id="buyerPhoneErr" class="field-err">تکایە ڕەقەم دابنێ</div>
       <label>تێبینی (ئارەزوومەندانە)</label>
       <textarea id="orderNote" rows="2" placeholder="ئەگەر تێبینیت هەیە بینووسە..."></textarea>
-      <button class="primary" onclick="submitOrder()">ناردنی داواکاری</button>
+      <button id="submitOrderBtn" type="button" class="primary" onclick="submitOrder()">ناردنی داواکاری</button>
     </div>
   </div>
 
@@ -451,28 +451,11 @@
     let unsubOrders = null;
     let emailReauthVerified = false;
     let forgotRole = "customer";
+    let isSubmittingOrder = false;
 
     const normalizeEmail = (e) => (e || "").trim().toLowerCase();
     const isOwnerUser = (user) =>
       Boolean(user && normalizeEmail(user.email) === OWNER_EMAIL);
-
-    function formatDateTimeCustom(dateObj = new Date()) {
-      const d = dateObj instanceof Date ? dateObj : new Date(dateObj);
-      if (Number.isNaN(d.getTime())) return "";
-      const day = String(d.getDate()).padStart(2, "0");
-      const month = String(d.getMonth() + 1).padStart(2, "0");
-      const year = d.getFullYear();
-
-      let hours = d.getHours();
-      const minutes = String(d.getMinutes()).padStart(2, "0");
-      const ampm = hours >= 12 ? "PM" : "AM";
-      hours = hours % 12;
-      if (hours === 0) hours = 12;
-
-      const timeStr = `${hours}:${minutes}${ampm}`;
-      const dateStr = `${day}\\${month}\\${year}`;
-      return `${timeStr} | ${dateStr}`;
-    }
 
     function formatDateTimeLines(dateObj = new Date()) {
       const d = dateObj instanceof Date ? dateObj : new Date(dateObj);
@@ -1119,6 +1102,7 @@
     };
 
     window.submitOrder = async () => {
+      if (isSubmittingOrder) return;
       const u = auth.currentUser;
       if (!u) return setMsg("سەرەتا بچۆ ژوورەوە.", "err");
 
@@ -1126,32 +1110,45 @@
       const nameEl = document.getElementById("buyerName");
       const phoneEl = document.getElementById("buyerPhone");
 
+      const addrErrEl = document.getElementById("buyerAddressErr");
+      const nameErrEl = document.getElementById("buyerNameErr");
+      const phoneErrEl = document.getElementById("buyerPhoneErr");
+
       const buyerAddress = addrEl.value.trim();
       const buyerName = nameEl.value.trim();
       const buyerPhone = phoneEl.value.trim();
       const note = document.getElementById("orderNote").value.trim();
       const entries = getCartEntries();
 
-      let hasError = false;
+      clearFieldError("buyerAddress", "buyerAddressErr");
+      clearFieldError("buyerName", "buyerNameErr");
+      clearFieldError("buyerPhone", "buyerPhoneErr");
+
+      let firstInvalid = null;
       if (!buyerAddress) {
         addrEl.classList.add("invalid");
-        document.getElementById("buyerAddressErr").style.display = "block";
-        if (!hasError) addrEl.focus();
-        hasError = true;
+        addrErrEl.textContent = "تکایە ناونیشان دابنێ";
+        addrErrEl.style.display = "block";
+        if (!firstInvalid) firstInvalid = addrEl;
       }
       if (!buyerName) {
         nameEl.classList.add("invalid");
-        document.getElementById("buyerNameErr").style.display = "block";
-        if (!hasError) nameEl.focus();
-        hasError = true;
+        nameErrEl.textContent = "تکایە ناو دابنێ";
+        nameErrEl.style.display = "block";
+        if (!firstInvalid) firstInvalid = nameEl;
       }
-      if (buyerPhone.length < 7) {
+      if (!buyerPhone || buyerPhone.length < 7) {
         phoneEl.classList.add("invalid");
-        document.getElementById("buyerPhoneErr").style.display = "block";
-        if (!hasError) phoneEl.focus();
-        hasError = true;
+        phoneErrEl.textContent = "تکایە ڕەقەم دابنێ";
+        phoneErrEl.style.display = "block";
+        if (!firstInvalid) firstInvalid = phoneEl;
       }
-      if (hasError) return;
+
+      if (firstInvalid) {
+        firstInvalid.focus();
+        firstInvalid.scrollIntoView({ behavior: "smooth", block: "center" });
+        return;
+      }
       if (!entries.length) return setMsg("کەرەستەیەک هەڵبژێرە.", "err");
 
       const itemText = entries.map(x => {
@@ -1164,7 +1161,7 @@
 
       const orderPayload = {
         buyerUid: u.uid, buyerEmail: u.email || "",
-        buyerName, buyerPhone, address: buyerAddress || locationLink || "",
+        buyerName, buyerPhone, address: buyerAddress,
         itemsText: itemText,
         totalText,
         item: `${itemText} (${totalText})`,
@@ -1174,6 +1171,11 @@
         delivered: false, deliveredAtFormatted: "",
         ownerMessage: ""
       };
+
+      const submitBtn = document.getElementById("submitOrderBtn");
+      isSubmittingOrder = true;
+      submitBtn.disabled = true;
+
       try {
         await addDoc(collection(db, "orders"), { ...orderPayload, createdAt: serverTimestamp() });
         closeOrderModal(); clearCart();
@@ -1182,7 +1184,12 @@
         document.getElementById("openMapLink").style.display = "none";
         subscribeCustomerOrders();
         setMsg("داواکارییەکەت بە سەرکەوتوویی نێردرا.");
-      } catch (e) { setMsg("ناردنی داواکاری سەرکەوتوو نەبوو: " + e.message, "err"); }
+      } catch (e) {
+        setMsg("ناردنی داواکاری سەرکەوتوو نەبوو: " + e.message, "err");
+      } finally {
+        isSubmittingOrder = false;
+        submitBtn.disabled = false;
+      }
     };
 
     window.addProduct = async () => {
