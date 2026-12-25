@@ -89,8 +89,9 @@
     .orders-stack { display: flex; flex-direction: column; gap: 14px; }
     .order-card {
       background: var(--panel); border: 1px solid var(--border); border-radius: 16px;
-      padding: 16px; display: flex; flex-direction: column; gap: 10px;
+      padding: 16px; display: flex; flex-direction: column; gap: 8px;
     }
+    .order-line { font-size: .93rem; line-height: 1.6; }
     .badge {
       display: inline-block; padding: 4px 10px; border-radius: 999px; font-size: .8rem; font-weight: 700;
       background: rgba(245,158,11,.15); color: var(--accent-2); border: 1px solid rgba(245,158,11,.35);
@@ -573,7 +574,7 @@
             <div class="steps">
               <div class="step-item ${approved ? "done" : ""}">
                 <span class="dot"></span>
-                <span>${approved ? "پەسەندکراوە؛ لە ماوەیەکی کەم دەگاتە دەستت" : "داواکاریەکەت لە پەسەندکردن دایە"}</span>
+                <span>${approved ? "بە کەمترین کات دەگاتە دەستت" : "داواکاریەکەت لە پەسەندکردن دایە"}</span>
               </div>
               <div class="step-item ${delivered ? "done" : ""}">
                 <span class="dot"></span>
@@ -758,10 +759,14 @@
 
       const itemText = entries.map(x => `${x.p.name} × ${x.qty}`).join(" | ");
       const total = entries.reduce((s, x) => s + Number(x.p.price || 0) * x.qty, 0);
+      const totalText = `${total.toLocaleString()} IQD`;
       const orderPayload = {
         buyerUid: u.uid, buyerEmail: u.email || "",
         buyerName, buyerPhone, address: buyerAddress || locationLink || "",
-        item: `${itemText} (${total.toLocaleString()} IQD)`, note,
+        itemsText: itemText,
+        totalText,
+        item: `${itemText} (${totalText})`,
+        note,
         approved: false, delivered: false, ownerMessage: ""
       };
       try {
@@ -797,10 +802,10 @@
 
     window.approveOrderWithMessage = async (id) => {
       if (!auth.currentUser || !isOwnerUser(auth.currentUser)) return;
-      const text = (document.getElementById("msg-" + id)?.value || "").trim() ||
-        "پەسەندکراوە؛ لە ماوەیەکی کەم دەگاتە دەستت. وەرە ئەو شوێنە بۆ وەرگرتنی داواکارییەکەت.";
+      const text = (document.getElementById("msg-" + id)?.value || "").trim();
       await updateDoc(doc(db, "orders", id), { approved: true, ownerMessage: text });
-      setMsg("پەسەند کرا و مەسج نێردرا."); await loadOrders();
+      setMsg(text ? "پەسەند کرا و مەسج نێردرا." : "پەسەند کرا.");
+      await loadOrders();
     };
 
     window.markOrderDelivered = async (id) => {
@@ -814,6 +819,14 @@
       await deleteDoc(doc(db, "orders", id)); await loadOrders();
     };
 
+    function parseOrderParts(o) {
+      const raw = o.item || "";
+      const match = raw.match(/^(.*?)\s*\(([^()]+)\)\s*$/);
+      const itemsText = o.itemsText || (match ? match[1].trim() : raw);
+      const totalText = o.totalText || (match ? match[2].trim() : "-");
+      return { itemsText, totalText };
+    }
+
     window.loadOrders = async () => {
       if (!auth.currentUser || !isOwnerUser(auth.currentUser)) return;
       const stack = document.getElementById("ordersStack");
@@ -822,19 +835,25 @@
         stack.innerHTML = snap.docs.length
           ? snap.docs.map(d => {
               const o = d.data();
-              const dt = o.createdAt?.toDate ? o.createdAt.toDate().toLocaleString("ku") : "-";
+              const { itemsText, totalText } = parseOrderParts(o);
               const addr = o.address
                 ? (o.address.startsWith("http") ? `<a href="${o.address}" target="_blank" style="color:#f59e0b;">گۆگڵ ماپ</a>` : o.address)
                 : "-";
               const badge = o.delivered ? `<span class="badge ok">ڕادەست کرا</span>`
                 : (o.approved ? `<span class="badge ok">پەسەندکراوە</span>` : `<span class="badge">چاوەڕوان</span>`);
+              const noteHtml = o.note ? `<div class="order-line"><strong>٦. تێبینی:</strong> ${o.note}</div>` : "";
               return `
                 <div class="order-card">
-                  <div class="row" style="justify-content:space-between;"><strong>${o.buyerName} — ${o.buyerPhone}</strong>${badge}</div>
-                  <div><strong>داواکاری:</strong> ${o.item || ""}</div>
-                  <div><strong>لۆکەیشن:</strong> ${addr}</div>
-                  <div class="muted"><strong>تێبینی:</strong> ${o.note || "-"} | <strong>کات:</strong> ${dt}</div>
-                  <input id="msg-${d.id}" value="${(o.ownerMessage || "").replace(/"/g, "&quot;")}" placeholder="مەسج بۆ کڕیار: وەرە ئەو شوێنە بۆ وەرگرتنی داواکارییەکەت..." />
+                  <div class="row" style="justify-content:space-between;">
+                    <div class="order-line"><strong>١. ناو:</strong> ${o.buyerName || "-"}</div>
+                    ${badge}
+                  </div>
+                  <div class="order-line"><strong>٢. داواکراو:</strong> ${itemsText || "-"}</div>
+                  <div class="order-line"><strong>٣. نرخی گشتی:</strong> <span class="price">${totalText}</span></div>
+                  <div class="order-line"><strong>٤. لۆکەیشن:</strong> ${addr}</div>
+                  <div class="order-line"><strong>٥. مۆبایل:</strong> ${o.buyerPhone || "-"}</div>
+                  ${noteHtml}
+                  <input id="msg-${d.id}" value="${(o.ownerMessage || "").replace(/"/g, "&quot;")}" placeholder="مەسج (ئارەزوومەندانە)..." />
                   <div class="row">
                     <button class="ok-btn" onclick="approveOrderWithMessage('${d.id}')">پەسەندکردن و مەسج</button>
                     <button class="primary" onclick="markOrderDelivered('${d.id}')">ڕادەست کرا</button>
