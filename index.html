@@ -104,8 +104,8 @@
       background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px;
     }
     .item-row {
-      display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap;
-      padding-bottom: 6px; border-bottom: 1px dashed var(--border); font-size: .9rem;
+      display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;
+      padding-bottom: 6px; border-bottom: 1px dashed var(--border); font-size: .92rem;
       unicode-bidi: isolate;
     }
     .item-row:last-child { border-bottom: none; padding-bottom: 0; }
@@ -770,17 +770,43 @@
       const match = raw.match(/^(.*?)\s*\(([^()]+)\)\s*$/);
       const itemsText = o.itemsText || (match ? match[1].trim() : raw);
       const totalText = o.totalText || (match ? match[2].trim() : "-");
-      const itemsList = String(itemsText || "")
-        .split(" | ")
+
+      const parts = String(itemsText || "")
+        .split(/\s*\|\|\s*|\s*\|\s*/)
         .map(x => x.trim())
         .filter(Boolean);
+
+      const itemsList = [];
+      for (let i = 0; i < parts.length; i++) {
+        const cur = parts[i];
+        if (cur.includes("تاک:") && parts[i + 1] && parts[i + 1].startsWith("کۆ:")) {
+          const nameQty = cur.split("(")[0].trim();
+          const m = nameQty.match(/^(.*?)\s*[×x]\s*(\d+)$/i);
+          const name = m ? m[1].trim() : nameQty;
+          const qty = m ? m[2] : "1";
+          const totalMatch = parts[i + 1].match(/کۆ:\s*([^)]+)/);
+          const subTotal = totalMatch ? totalMatch[1].trim() : "";
+          itemsList.push(`${name} (${qty}) = ${subTotal}`);
+          i++;
+        } else {
+          itemsList.push(cur);
+        }
+      }
       return { itemsList, totalText };
     }
 
     function renderItemsListHtml(itemsList) {
       if (!itemsList.length) return `<div class="muted">-</div>`;
       return `<div class="items-list">${
-        itemsList.map((line, i) => `<div class="item-row"><span>${i + 1}. ${escapeHtml(line)}</span></div>`).join("")
+        itemsList.map(line => {
+          const eqIdx = line.indexOf("=");
+          if (eqIdx !== -1) {
+            const left = line.slice(0, eqIdx).trim();
+            const right = line.slice(eqIdx + 1).trim();
+            return `<div class="item-row"><span dir="auto">${escapeHtml(left)}</span><span class="price" dir="ltr">${escapeHtml(right)}</span></div>`;
+          }
+          return `<div class="item-row"><span dir="auto">${escapeHtml(line)}</span></div>`;
+        }).join("")
       }</div>`;
     }
 
@@ -877,7 +903,7 @@
       document.getElementById("orderItemsPreview").innerHTML =
         entries.map(x => {
           const unit = Number(x.p.price || 0);
-          return `<div>• ${escapeHtml(x.p.name)} × ${x.qty} — <span class="muted">نرخی تاک: ${unit.toLocaleString()} IQD</span> (کۆ: ${(unit * x.qty).toLocaleString()} IQD)</div>`;
+          return `<div>• ${escapeHtml(x.p.name)} (${x.qty}) = <span class="price" dir="ltr">${(unit * x.qty).toLocaleString()} IQD</span></div>`;
         }).join("") +
         `<div class="price" style="margin-top:4px;">کۆی گشتی: ${total.toLocaleString()} IQD</div>`;
       document.getElementById("buyerName").classList.remove("invalid");
@@ -1001,8 +1027,8 @@
 
       const itemText = entries.map(x => {
         const unit = Number(x.p.price || 0);
-        return `${x.p.name} × ${x.qty} (تاک: ${unit.toLocaleString()} IQD | کۆ: ${(unit * x.qty).toLocaleString()} IQD)`;
-      }).join(" | ");
+        return `${x.p.name} (${x.qty}) = ${(unit * x.qty).toLocaleString()} IQD`;
+      }).join(" || ");
       const total = entries.reduce((s, x) => s + Number(x.p.price || 0) * x.qty, 0);
       const totalText = `${total.toLocaleString()} IQD`;
       const orderPayload = {
