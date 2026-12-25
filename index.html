@@ -192,11 +192,11 @@
           <path d="M24 17L14 38M24 17L34 38M17 31H31" stroke="#eef2f6" stroke-width="2.4" stroke-linecap="round"/>
         </svg>
         <h2 style="margin:0;">کەرەستەکانی ئەندازیاری</h2>
-        <button class="primary gate-btn" onclick="enterCustomerAuth()">
+        <button id="btnCustGate" class="primary gate-btn">
           <span>وەک کڕیار داخڵ دەبیت</span>
           <span style="font-size:.82rem; font-weight:400;">دروستکردنی هەژمار و چوونەژوورەوە</span>
         </button>
-        <button class="gate-btn" onclick="enterOwnerAuth()">
+        <button id="btnOwnerGate" class="gate-btn">
           <span>وەک بەڕێوەبەر داخڵ دەبیت</span>
           <span class="muted" style="font-size:.82rem; font-weight:400;">تەنها بۆ خاوەنی سەرەکی</span>
         </button>
@@ -586,6 +586,9 @@
 
     window.enterOwnerAuth = () => { clearMsg(); currentView = "owner"; applyUI(); };
 
+    document.getElementById("btnCustGate").addEventListener("click", () => window.enterCustomerAuth());
+    document.getElementById("btnOwnerGate").addEventListener("click", () => window.enterOwnerAuth());
+
     window.customerRegister = async () => {
       const name = document.getElementById("custRegName").value.trim();
       const email = document.getElementById("custRegEmail").value.trim();
@@ -659,6 +662,14 @@
       applyUI();
     };
 
+    function parseOrderParts(o) {
+      const raw = o.item || "";
+      const match = raw.match(/^(.*?)\s*\(([^()]+)\)\s*$/);
+      const itemsText = o.itemsText || (match ? match[1].trim() : raw);
+      const totalText = o.totalText || (match ? match[2].trim() : "-");
+      return { itemsText, totalText };
+    }
+
     function renderCustomerOrders(orders) {
       const wrap = document.getElementById("customerTrackerWrap");
       const list = document.getElementById("customerOrdersList");
@@ -672,7 +683,7 @@
           <div class="tracker-card">
             <div class="row" style="justify-content:space-between;">
               <strong>${itemsText || "داواکاری"}</strong>
-              <span class="badge ${delivered \vert{}\vert{} approved ? "ok" : ""}">${delivered ? "ڕادەست کرا" : (approved ? "پەسەندکراوە" : "چاوەڕوان")}</span>
+              <span class="badge ${delivered || approved ? "ok" : ""}">${delivered ? "ڕادەست کرا" : (approved ? "پەسەندکراوە" : "چاوەڕوان")}</span>
             </div>
             <div class="muted">نرخی گشتی: <span class="price">${totalText}</span></div>
             <div class="steps">
@@ -727,7 +738,8 @@
       const show = currentView === "shop" && totalQty > 0;
       bar.classList.toggle("show", show);
       if (show) {
-        document.getElementById("cartCountText").textContent = `${totalQty} دانە`; document.getElementById("cartTotalText").textContent = `کۆی گشتی: ${totalPrice.toLocaleString()} IQD`;
+        document.getElementById("cartCountText").textContent = `${totalQty} دانە`;
+        document.getElementById("cartTotalText").textContent = `کۆی گشتی: ${totalPrice.toLocaleString()} IQD`;
       }
     }
 
@@ -746,7 +758,7 @@
       document.getElementById("orderItemsPreview").innerHTML =
         entries.map(x => {
           const unit = Number(x.p.price || 0);
-          return `<div>• ${x.p.name} ×${x.qty} — <span class="muted">نرخی تاک: ${unit.toLocaleString()} IQD</span> (کۆ: ${(unit * x.qty).toLocaleString()} IQD)</div>`;
+          return `<div>• ${x.p.name} × ${x.qty} — <span class="muted">نرخی تاک: ${unit.toLocaleString()} IQD</span> (کۆ: ${(unit * x.qty).toLocaleString()} IQD)</div>`;
         }).join("") +
         `<div class="price" style="margin-top:4px;">کۆی گشتی: ${total.toLocaleString()} IQD</div>`;
       document.getElementById("buyerName").classList.remove("invalid");
@@ -810,7 +822,7 @@
       grid.innerHTML = productsCache.length
         ? productsCache.map(p => `
             <div class="card">
-              <img class="prod-img" src="${p.imageUrl || FALLBACK_IMG}" alt="${p.name \vert{}\vert{} ""}" onerror="this.src='${FALLBACK_IMG}'" />
+              <img class="prod-img" src="${p.imageUrl || FALLBACK_IMG}" alt="${p.name || ""}" onerror="this.src='${FALLBACK_IMG}'" />
               <strong>${p.name || p.id}</strong>
               <div class="price">${Number(p.price || 0).toLocaleString()} IQD</div>
               <div class="muted">${p.description || "کەڕەستەی ئەندازیاری"}</div>
@@ -826,7 +838,7 @@
       document.getElementById("adminProductsBody").innerHTML = productsCache.length
         ? productsCache.map(p => `
             <tr>
-              <td><img src="${p.imageUrl \vert{}\vert{} FALLBACK_IMG}" style="width:56px;height:42px;object-fit:cover;border-radius:6px;" onerror="this.src='${FALLBACK_IMG}'" /></td>
+              <td><img src="${p.imageUrl || FALLBACK_IMG}" style="width:56px;height:42px;object-fit:cover;border-radius:6px;" onerror="this.src='${FALLBACK_IMG}'" /></td>
               <td>${p.name || p.id}</td>
               <td>${Number(p.price || 0).toLocaleString()} IQD</td>
               <td><button class="danger" onclick="deleteProduct('${p.id}')">سڕینەوە</button></td>
@@ -865,7 +877,10 @@
 
       const itemText = entries.map(x => {
         const unit = Number(x.p.price || 0);
-        return `${x.p.name} × ${x.qty} (تاک: ${unit.toLocaleString()} IQD | کۆ: ${(unit * x.qty).toLocaleString()} IQD)`; }).join(" \vert{} "); const total = entries.reduce((s, x) => s + Number(x.p.price \vert{}\vert{} 0) * x.qty, 0); const totalText = `${total.toLocaleString()} IQD`;
+        return `${x.p.name} × ${x.qty} (تاک: ${unit.toLocaleString()} IQD | کۆ: ${(unit * x.qty).toLocaleString()} IQD)`;
+      }).join(" | ");
+      const total = entries.reduce((s, x) => s + Number(x.p.price || 0) * x.qty, 0);
+      const totalText = `${total.toLocaleString()} IQD`;
       const orderPayload = {
         buyerUid: u.uid, buyerEmail: u.email || "",
         buyerName, buyerPhone, address: buyerAddress || locationLink || "",
@@ -925,14 +940,6 @@
       await deleteDoc(doc(db, "orders", id)); await loadOrders();
     };
 
-    function parseOrderParts(o) {
-      const raw = o.item || "";
-      const match = raw.match(/^(.*?)\s*\(([^()]+)\)\s*$/);
-      const itemsText = o.itemsText || (match ? match[1].trim() : raw);
-      const totalText = o.totalText || (match ? match[2].trim() : "-");
-      return { itemsText, totalText };
-    }
-
     window.loadOrders = async () => {
       if (!auth.currentUser || !isOwnerUser(auth.currentUser)) return;
       const stack = document.getElementById("ordersStack");
@@ -945,4 +952,50 @@
               const addr = o.address
                 ? (o.address.startsWith("http") ? `<a href="${o.address}" target="_blank" style="color:#f59e0b;">گۆگڵ ماپ</a>` : o.address)
                 : "-";
-              const badge = o.delivered ? `<span class="badge ok">ڕادە
+              const badge = o.delivered ? `<span class="badge ok">ڕادەست کرا</span>`
+                : (o.approved ? `<span class="badge ok">پەسەندکراوە</span>` : `<span class="badge">چاوەڕوان</span>`);
+              const noteHtml = o.note ? `<div class="order-line"><strong>٦. تێبینی:</strong> ${o.note}</div>` : "";
+              return `
+                <div class="order-card">
+                  <div class="row" style="justify-content:space-between;">
+                    <div class="order-line"><strong>١. ناو:</strong> ${o.buyerName || "-"}</div>
+                    ${badge}
+                  </div>
+                  <div class="order-line"><strong>٢. داواکراو:</strong> ${itemsText || "-"}</div>
+                  <div class="order-line"><strong>٣. نرخی گشتی:</strong> <span class="price">${totalText}</span></div>
+                  <div class="order-line"><strong>٤. لۆکەیشن:</strong> ${addr}</div>
+                  <div class="order-line"><strong>٥. مۆبایل:</strong> ${o.buyerPhone || "-"}</div>
+                  ${noteHtml}
+                  <input id="msg-${d.id}" value="" placeholder="مەسج بۆ کڕیار (ئارەزوومەندانە)..." />
+                  <div class="row">
+                    <button class="ok-btn" onclick="approveOrderWithMessage('${d.id}')">پەسەندکردن و مەسج</button>
+                    <button class="primary" onclick="markOrderDelivered('${d.id}')">ڕادەست کرا</button>
+                    <button class="danger" onclick="deleteOrder('${d.id}')">سڕینەوە</button>
+                  </div>
+                </div>`;
+            }).join("")
+          : `<div class="muted">هیچ داواکارییەک نییە.</div>`;
+      } catch (e) { stack.innerHTML = `<div class="msg err">هەڵە: ${e.message}</div>`; }
+    };
+
+    onAuthStateChanged(auth, async (user) => {
+      if (unsubOrders) { unsubOrders(); unsubOrders = null; }
+      if (user && isOwnerUser(user)) {
+        if (!user.emailVerified) { currentView = "owner"; applyUI(); return; }
+        currentView = "owner"; applyUI();
+        await loadProducts(); await loadOrders();
+        return;
+      }
+      if (user) {
+        currentView = "shop"; applyUI();
+        await loadProducts(); subscribeCustomerOrders();
+        return;
+      }
+      if (currentView === "shop") currentView = "gate";
+      applyUI();
+    });
+
+    applyUI();
+  </script>
+</body>
+</html>
