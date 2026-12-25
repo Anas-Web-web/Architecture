@@ -280,6 +280,7 @@
     <section id="owner" class="section">
       <div id="ownerLoginBox" class="panel">
         <h2 style="margin:0;">چوونەژوورەوەی بەڕێوەبەر</h2>
+        <div class="muted">تەنها ئەکاونتی جێگیری بەڕێوەبەر دەتوانێت داخڵ ببێت.</div>
         <input id="ownerEmail" type="email" autocomplete="username" placeholder="ئیمەیڵ" />
         <div class="pass-wrap">
           <input id="ownerPass" type="password" autocomplete="current-password" placeholder="پاسۆرد" />
@@ -414,8 +415,9 @@
     let emailReauthVerified = false;
     let forgotRole = "customer";
 
+    const normalizeEmail = (e) => (e || "").trim().toLowerCase();
     const isOwnerUser = (user) =>
-      Boolean(user && user.email && user.email.trim().toLowerCase() === OWNER_EMAIL);
+      Boolean(user && normalizeEmail(user.email) === OWNER_EMAIL);
 
     const setMsg = (text, type = "ok") => {
       document.getElementById("statusMsg").innerHTML = `<div class="msg ${type}">${text}</div>`;
@@ -461,6 +463,7 @@
         document.getElementById("accountNameInput").value = u.displayName || "";
         document.getElementById("accountNameBox").style.display = "flex";
       } else if (type === "email") {
+        if (isOwnerUser(u)) return;
         emailReauthVerified = false;
         document.getElementById("accountModalTitle").textContent = "گۆڕینی ئیمەیڵی هەژمار";
         document.getElementById("emailVerifyPassInput").value = "";
@@ -468,6 +471,7 @@
         document.getElementById("newEmailStep").style.display = "none";
         document.getElementById("accountEmailBox").style.display = "flex";
       } else if (type === "delete") {
+        if (isOwnerUser(u)) return;
         document.getElementById("accountModalTitle").textContent = "سڕینەوەی هەژمار";
         document.getElementById("deleteVerifyPassInput").value = "";
         document.getElementById("accountDeleteBox").style.display = "flex";
@@ -481,10 +485,14 @@
       hideAllModalBoxes();
       document.getElementById("accountModalTitle").textContent =
         role === "owner" ? "فۆڕگێت پاسۆردی بەڕێوەبەر" : "فۆڕگێت پاسۆردی کڕیار";
-      const preset = role === "owner"
-        ? (document.getElementById("ownerEmail").value.trim() || OWNER_EMAIL)
-        : document.getElementById("custLoginEmail").value.trim();
-      document.getElementById("forgotEmailInput").value = preset;
+      const inp = document.getElementById("forgotEmailInput");
+      if (role === "owner") {
+        inp.value = OWNER_EMAIL;
+        inp.readOnly = true;
+      } else {
+        inp.value = document.getElementById("custLoginEmail").value.trim();
+        inp.readOnly = false;
+      }
       document.getElementById("forgotPassBox").style.display = "flex";
       document.getElementById("accountModal").classList.add("show");
     };
@@ -506,8 +514,9 @@
 
     window.verifyPasswordForEmailChange = async () => {
       const u = auth.currentUser;
+      if (!u || isOwnerUser(u)) return;
       const pass = document.getElementById("emailVerifyPassInput").value;
-      if (!u || !u.email || !pass) return setModalFeedback("تکایە پاسۆردەکەت داخڵ بکە.", "err");
+      if (!u.email || !pass) return setModalFeedback("تکایە پاسۆردەکەت داخڵ بکە.", "err");
       try {
         const cred = EmailAuthProvider.credential(u.email, pass);
         await reauthenticateWithCredential(u, cred);
@@ -522,13 +531,15 @@
 
     window.saveNewCustomerEmail = async () => {
       const u = auth.currentUser;
-      const newEmail = document.getElementById("newEmailInput").value.trim();
-      if (!u || !emailReauthVerified) return setModalFeedback("سەرەتا پاسۆردەکەت پشتڕاست بکەوە.", "err");
+      if (!u || isOwnerUser(u)) return;
+      const newEmail = normalizeEmail(document.getElementById("newEmailInput").value);
+      if (!emailReauthVerified) return setModalFeedback("سەرەتا پاسۆردەکەت پشتڕاست بکەوە.", "err");
       if (!newEmail) return setModalFeedback("تکایە ئیمەیڵی نوێ داخڵ بکە.", "err");
+      if (newEmail === OWNER_EMAIL) return setModalFeedback("ناتوانیت ئیمەیڵی کڕیار بکەیت بە ئیمەیڵی بەڕێوەبەر.", "err");
       try {
         await verifyBeforeUpdateEmail(u, newEmail);
         closeAccountModal();
-        setMsg("لینکی دڵنیاکردنەوە بۆ ئیمەیڵی نوێ نێردرا؛ دوای پشتڕاستکردنەوە ئیمەیڵەکە دەگۆڕدرێت.");
+        setMsg("لینکی دڵنیاکردنەوە بۆ ئیمەیڵی نوێ نێردرا؛ بەشی سپام (Spam) سەیر بکە، و دوای پشتڕاستکردنەوە ئیمەیڵەکە دەگۆڕدرێت.");
       } catch (e) {
         setModalFeedback("هەڵە لە گۆڕینی ئیمەیڵ: " + e.message, "err");
       }
@@ -536,8 +547,9 @@
 
     window.confirmDeleteCustomerAccount = async () => {
       const u = auth.currentUser;
+      if (!u || isOwnerUser(u)) return;
       const pass = document.getElementById("deleteVerifyPassInput").value;
-      if (!u || !u.email || !pass) return setModalFeedback("تکایە پاسۆردەکەت داخڵ بکە.", "err");
+      if (!u.email || !pass) return setModalFeedback("تکایە پاسۆردەکەت داخڵ بکە.", "err");
       try {
         const cred = EmailAuthProvider.credential(u.email, pass);
         await reauthenticateWithCredential(u, cred);
@@ -552,17 +564,19 @@
     };
 
     window.sendForgotPasswordEmail = async () => {
-      const email = document.getElementById("forgotEmailInput").value.trim().toLowerCase();
+      const email = normalizeEmail(document.getElementById("forgotEmailInput").value);
       if (!email) return setModalFeedback("تکایە ئەو ئیمەیڵە دیاری بکە کە پاسۆردیت بیرچووەتەوە", "err");
-      if (forgotRole === "owner" && email !== OWNER_EMAIL) {
-        return setModalFeedback("ناتوانیت داخڵ ببیت، تۆ بەڕێوەبەر نیت.", "err");
+      if (forgotRole === "owner") {
+        if (email !== OWNER_EMAIL) return setModalFeedback("ئەم ئەکاونتە جێگیرە و تەنها بۆ بەڕێوەبەرە.", "err");
+      } else if (email === OWNER_EMAIL) {
+        return setModalFeedback("ئەم ئیمەیڵە هی بەڕێوەبەرە.", "err");
       }
       try {
         await sendPasswordResetEmail(auth, email);
         closeAccountModal();
         setMsg("لینکی گۆڕینی پاسۆرد بۆ ئیمەیڵەکەت نێردرا؛ بەشی سپام (Spam) سەیر بکە.");
       } catch (e) {
-        setModalFeedback("هەڵە لە ناردنی لینک: " + e.message, "err");
+        setModalFeedback(`هەڵە لە ناردنی لینک (${e.code || "auth"}): ${e.message}`, "err");
       }
     };
 
@@ -576,16 +590,8 @@
 
     window.deleteAccount = () => {
       const u = auth.currentUser;
-      if (!u) return;
-      if (!isOwnerUser(u)) {
-        openAccountAction("delete");
-        return;
-      }
-      toggleDrawer(false);
-      if (unsubOrders) { unsubOrders(); unsubOrders = null; }
-      deleteUser(u)
-        .then(() => { currentView = "gate"; setMsg("هەژمارەکە سڕایەوە."); applyUI(); })
-        .catch((e) => setMsg("هەڵە لە سڕینەوەی هەژمار: " + e.message, "err"));
+      if (!u || isOwnerUser(u)) return;
+      openAccountAction("delete");
     };
 
     window.togglePass = (inputId, btn) => {
@@ -637,9 +643,9 @@
         ? getCustomerDisplayName(u)
         : (u?.displayName || u?.email || "هەژمار");
 
-      document.getElementById("drawerSwitchBtn").style.display = custOk ? "none" : "flex";
-      document.getElementById("drawerEmailBtn").style.display = "flex";
-      document.getElementById("drawerDeleteBtn").style.display = "flex";
+      document.getElementById("drawerSwitchBtn").style.display = ownerOk ? "flex" : "none";
+      document.getElementById("drawerEmailBtn").style.display = custOk ? "flex" : "none";
+      document.getElementById("drawerDeleteBtn").style.display = custOk ? "flex" : "none";
 
       document.getElementById("ownerLoginBox").style.display = ownerOk ? "none" : "block";
       document.getElementById("ownerDashboard").style.display = ownerOk ? "block" : "none";
@@ -656,10 +662,13 @@
 
     window.customerRegister = async () => {
       const name = document.getElementById("custRegName").value.trim();
-      const email = document.getElementById("custRegEmail").value.trim();
+      const email = normalizeEmail(document.getElementById("custRegEmail").value);
       const pass = document.getElementById("custRegPass").value;
       if (!email || pass.length < 6) {
         return setMsg("تکایە چێکی ئیمەیڵ و پاسۆردت بکەوە و دڵنیابە کە ڕاستە", "err");
+      }
+      if (email === OWNER_EMAIL) {
+        return setMsg("ناتوانیت بە ئیمەیڵی بەڕێوەبەر هەژماری کڕیار دروست بکەیت.", "err");
       }
       try {
         const cred = await createUserWithEmailAndPassword(auth, email, pass);
@@ -674,10 +683,13 @@
     };
 
     window.customerLogin = async () => {
-      const email = document.getElementById("custLoginEmail").value.trim();
+      const email = normalizeEmail(document.getElementById("custLoginEmail").value);
       const pass = document.getElementById("custLoginPass").value;
       if (!email || !pass) {
         return setMsg("تکایە چێکی ئیمەیڵ و پاسۆردت بکەوە و دڵنیابە کە ڕاستە", "err");
+      }
+      if (email === OWNER_EMAIL) {
+        return setMsg("تکایە لە بەشی بەڕێوەبەرەوە داخڵ ببە.", "err");
       }
       try {
         await signInWithEmailAndPassword(auth, email, pass);
@@ -688,7 +700,7 @@
     };
 
     window.ownerLogin = async () => {
-      const email = document.getElementById("ownerEmail").value.trim().toLowerCase();
+      const email = normalizeEmail(document.getElementById("ownerEmail").value);
       const pass = document.getElementById("ownerPass").value;
       if (email !== OWNER_EMAIL) return setMsg("ناتوانیت داخڵ ببیت، تۆ بەڕێوەبەر نیت.", "err");
       try {
@@ -697,15 +709,18 @@
         if (!cred.user.emailVerified) {
           await sendEmailVerification(cred.user);
           await signOut(auth);
-          return setMsg("تکایە ڤێریفای بکە و بەشی سپام سەیر بکە.", "err");
+          return setMsg("تکایە ڤێریفای بکە و بەشی سپام (Spam) سەیر بکە.", "err");
         }
         currentView = "owner";
         applyUI();
         await loadProducts();
         await loadOrders();
         setMsg("بەخێربێیت بەڕێوەبەر.");
-      } catch {
-        setMsg("ناتوانیت داخڵ ببیت، تۆ بەڕێوەبەر نیت.", "err");
+      } catch (e) {
+        if (e?.code === "auth/invalid-credential" || e?.code === "auth/wrong-password") {
+          return setMsg("ئیمەیڵ یان پاسۆردی بەڕێوەبەر هەڵەیە.", "err");
+        }
+        setMsg(`هەڵەی چوونەژوورەوە (${e?.code || "auth"}): ${e?.message || "ناتوانیت داخڵ ببیت"}`, "err");
       }
     };
 
