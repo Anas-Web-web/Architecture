@@ -62,8 +62,15 @@
     .pass-wrap { position: relative; display: flex; align-items: center; }
     .pass-wrap input { width: 100%; padding-left: 44px; }
     .eye-btn { position: absolute; left: 6px; background: transparent; border: none; padding: 6px 8px; font-size: 1rem; }
-    .prod-img { width: 100%; height: 180px; object-fit: cover; border-radius: 12px; background: var(--panel-2); }
-    .price { font-family: "IBM Plex Mono", monospace; color: var(--accent-2); font-weight: 700; }
+    .prod-img {
+      width: 100%; height: auto; max-height: 360px; object-fit: contain;
+      border-radius: 12px; background: #ffffff; padding: 6px;
+    }
+    .admin-thumb {
+      width: 64px; height: 48px; object-fit: contain;
+      border-radius: 6px; background: #ffffff; padding: 2px;
+    }
+    .price { font-family: "IBM Plex Mono", monospace; color: var(--accent-2); font-weight: 700; unicode-bidi: isolate; }
     .muted { color: var(--muted); font-size: .88rem; }
     .qty-box {
       display: flex; align-items: center; justify-content: space-between;
@@ -91,7 +98,17 @@
       background: var(--panel); border: 1px solid var(--border); border-radius: 16px;
       padding: 16px; display: flex; flex-direction: column; gap: 8px;
     }
-    .order-line { font-size: .93rem; line-height: 1.6; }
+    .order-line { font-size: .93rem; line-height: 1.65; unicode-bidi: isolate; }
+    .items-list {
+      display: flex; flex-direction: column; gap: 6px; margin-top: 6px;
+      background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px;
+    }
+    .item-row {
+      display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+      padding-bottom: 6px; border-bottom: 1px dashed var(--border); font-size: .9rem;
+      unicode-bidi: isolate;
+    }
+    .item-row:last-child { border-bottom: none; padding-bottom: 0; }
     .badge {
       display: inline-block; padding: 4px 10px; border-radius: 999px; font-size: .8rem; font-weight: 700;
       background: rgba(245,158,11,.15); color: var(--accent-2); border: 1px solid rgba(245,158,11,.35);
@@ -122,7 +139,11 @@
       background: var(--panel-2); border: 1px solid var(--border); border-radius: 12px;
       padding: 10px 12px; font-size: .9rem; display: flex; flex-direction: column; gap: 6px;
     }
-    .upload-preview { width: 100%; max-height: 210px; object-fit: cover; border-radius: 12px; display: none; border: 1px solid var(--border); }
+    .upload-preview {
+      width: 100%; height: auto; max-height: 360px; object-fit: contain;
+      border-radius: 12px; display: none; border: 1px solid var(--border);
+      background: #ffffff; padding: 6px;
+    }
     .drawer-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,.6); z-index: 60; display: none; }
     .drawer-backdrop.show { display: block; }
     .drawer {
@@ -267,7 +288,7 @@
     <section id="shop" class="section">
       <div id="customerTrackerWrap" class="tracker-wrap">
         <div class="row" style="justify-content:space-between;">
-          <strong>داواکارییەکانت</strong>
+          <strong>داواکارییە چالاکەکانت</strong>
           <button onclick="subscribeCustomerOrders()">نوێکردنەوە</button>
         </div>
         <div id="customerOrdersList" class="orders-stack"></div>
@@ -736,33 +757,65 @@
       applyUI();
     };
 
+    function escapeHtml(s) {
+      return String(s || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function parseOrderParts(o) {
+      const raw = o.item || "";
+      const match = raw.match(/^(.*?)\s*\(([^()]+)\)\s*$/);
+      const itemsText = o.itemsText || (match ? match[1].trim() : raw);
+      const totalText = o.totalText || (match ? match[2].trim() : "-");
+      const itemsList = String(itemsText || "")
+        .split(" | ")
+        .map(x => x.trim())
+        .filter(Boolean);
+      return { itemsList, totalText };
+    }
+
+    function renderItemsListHtml(itemsList) {
+      if (!itemsList.length) return `<div class="muted">-</div>`;
+      return `<div class="items-list">${
+        itemsList.map((line, i) => `<div class="item-row"><span>${i + 1}. ${escapeHtml(line)}</span></div>`).join("")
+      }</div>`;
+    }
+
     function renderCustomerOrders(orders) {
       const wrap = document.getElementById("customerTrackerWrap");
       const list = document.getElementById("customerOrdersList");
-      if (!orders || !orders.length) { wrap.classList.remove("show"); return; }
+      const activeOrders = (orders || []).filter(o => !o.delivered);
+      if (!activeOrders.length) {
+        list.innerHTML = "";
+        wrap.classList.remove("show");
+        return;
+      }
       wrap.classList.add("show");
-      list.innerHTML = orders.map(o => {
+      list.innerHTML = activeOrders.map(o => {
         const approved = Boolean(o.approved);
-        const delivered = Boolean(o.delivered);
-        const { itemsText, totalText } = parseOrderParts(o);
+        const { itemsList, totalText } = parseOrderParts(o);
         return `
           <div class="tracker-card">
             <div class="row" style="justify-content:space-between;">
-              <strong>${itemsText || "داواکاری"}</strong>
-              <span class="badge ${delivered || approved ? "ok" : ""}">${delivered ? "ڕادەست کرا" : (approved ? "پەسەندکراوە" : "چاوەڕوان")}</span>
+              <strong>داواکارییەکەت</strong>
+              <span class="badge ${approved ? "ok" : ""}">${approved ? "پەسەندکراوە" : "چاوەڕوان"}</span>
             </div>
-            <div class="muted">نرخی گشتی: <span class="price">${totalText}</span></div>
+            ${renderItemsListHtml(itemsList)}
+            <div class="muted">نرخی گشتی: <span class="price">${escapeHtml(totalText)}</span></div>
             <div class="steps">
               <div class="step-item ${approved ? "done" : ""}">
                 <span class="dot"></span>
                 <span>${approved ? "پەسەندکراوە؛ لە ماوەیەکی کەم دەگاتە دەستت." : "داواکاریەکەت لە پەسەندکردن دایە"}</span>
               </div>
-              <div class="step-item ${delivered ? "done" : ""}">
+              <div class="step-item">
                 <span class="dot"></span>
-                <span>${delivered ? "داواکاریەکە ڕادەست کرا" : "داواکاریەکەت ڕادەست کرا"}</span>
+                <span>لە چاوەڕوانی ڕادەستکردنە</span>
               </div>
             </div>
-            ${o.ownerMessage ? `<div class="msg ok" style="margin:0;">${o.ownerMessage}</div>` : ""}
+            ${o.ownerMessage ? `<div class="msg ok" style="margin:0;">${escapeHtml(o.ownerMessage)}</div>` : ""}
           </div>
         `;
       }).join("");
@@ -784,7 +837,7 @@
         (err) => {
           document.getElementById("customerTrackerWrap").classList.add("show");
           document.getElementById("customerOrdersList").innerHTML =
-            `<div class="msg err" style="margin:0;">کێشەی دەسەڵاتی خوێندنەوەی داواکاری (Firestore Rules): ${err.message}</div>`;
+            `<div class="msg err" style="margin:0;">کێشەی دەسەڵاتی خوێندنەوەی داواکاری (Firestore Rules): ${escapeHtml(err.message)}</div>`;
         }
       );
     };
@@ -824,7 +877,7 @@
       document.getElementById("orderItemsPreview").innerHTML =
         entries.map(x => {
           const unit = Number(x.p.price || 0);
-          return `<div>• ${x.p.name} × ${x.qty} — <span class="muted">نرخی تاک: ${unit.toLocaleString()} IQD</span> (کۆ: ${(unit * x.qty).toLocaleString()} IQD)</div>`;
+          return `<div>• ${escapeHtml(x.p.name)} × ${x.qty} — <span class="muted">نرخی تاک: ${unit.toLocaleString()} IQD</span> (کۆ: ${(unit * x.qty).toLocaleString()} IQD)</div>`;
         }).join("") +
         `<div class="price" style="margin-top:4px;">کۆی گشتی: ${total.toLocaleString()} IQD</div>`;
       document.getElementById("buyerName").classList.remove("invalid");
@@ -864,12 +917,13 @@
         reader.onload = () => {
           const img = new Image();
           img.onload = () => {
-            const scale = Math.min(1, 720 / img.width);
+            const maxSide = 900;
+            const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
             const canvas = document.createElement("canvas");
             canvas.width = Math.round(img.width * scale);
             canvas.height = Math.round(img.height * scale);
             canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
-            resolve(canvas.toDataURL("image/jpeg", 0.72));
+            resolve(canvas.toDataURL("image/jpeg", 0.78));
           };
           img.onerror = reject; img.src = reader.result;
         };
@@ -892,10 +946,10 @@
       grid.innerHTML = productsCache.length
         ? productsCache.map(p => `
             <div class="card">
-              <img class="prod-img" src="${p.imageUrl || FALLBACK_IMG}" alt="${p.name || ""}" onerror="this.src='${FALLBACK_IMG}'" />
-              <strong>${p.name || p.id}</strong>
+              <img class="prod-img" src="${p.imageUrl || FALLBACK_IMG}" alt="${escapeHtml(p.name || "")}" onerror="this.src='${FALLBACK_IMG}'" />
+              <strong>${escapeHtml(p.name || p.id)}</strong>
               <div class="price">${Number(p.price || 0).toLocaleString()} IQD</div>
-              <div class="muted">${p.description || "کەڕەستەی ئەندازیاری"}</div>
+              <div class="muted">${escapeHtml(p.description || "کەڕەستەی ئەندازیاری")}</div>
               <div class="qty-box">
                 <button onclick="changeQty('${p.id}', -1)">-</button>
                 <span>${cart[p.id] || 0} دانە</span>
@@ -908,8 +962,8 @@
       document.getElementById("adminProductsBody").innerHTML = productsCache.length
         ? productsCache.map(p => `
             <tr>
-              <td><img src="${p.imageUrl || FALLBACK_IMG}" style="width:56px;height:42px;object-fit:cover;border-radius:6px;" onerror="this.src='${FALLBACK_IMG}'" /></td>
-              <td>${p.name || p.id}</td>
+              <td><img class="admin-thumb" src="${p.imageUrl || FALLBACK_IMG}" onerror="this.src='${FALLBACK_IMG}'" /></td>
+              <td>${escapeHtml(p.name || p.id)}</td>
               <td>${Number(p.price || 0).toLocaleString()} IQD</td>
               <td><button class="danger" onclick="deleteProduct('${p.id}')">سڕینەوە</button></td>
             </tr>
@@ -1010,14 +1064,6 @@
       await deleteDoc(doc(db, "orders", id)); await loadOrders();
     };
 
-    function parseOrderParts(o) {
-      const raw = o.item || "";
-      const match = raw.match(/^(.*?)\s*\(([^()]+)\)\s*$/);
-      const itemsText = o.itemsText || (match ? match[1].trim() : raw);
-      const totalText = o.totalText || (match ? match[2].trim() : "-");
-      return { itemsText, totalText };
-    }
-
     window.loadOrders = async () => {
       if (!auth.currentUser || !isOwnerUser(auth.currentUser)) return;
       const stack = document.getElementById("ordersStack");
@@ -1026,23 +1072,26 @@
         stack.innerHTML = snap.docs.length
           ? snap.docs.map(d => {
               const o = d.data();
-              const { itemsText, totalText } = parseOrderParts(o);
+              const { itemsList, totalText } = parseOrderParts(o);
               const addr = o.address
-                ? (o.address.startsWith("http") ? `<a href="${o.address}" target="_blank" style="color:#f59e0b;">گۆگڵ ماپ</a>` : o.address)
+                ? (o.address.startsWith("http") ? `<a href="${escapeHtml(o.address)}" target="_blank" style="color:#f59e0b;">گۆگڵ ماپ</a>` : escapeHtml(o.address))
                 : "-";
               const badge = o.delivered ? `<span class="badge ok">ڕادەست کرا</span>`
                 : (o.approved ? `<span class="badge ok">پەسەندکراوە</span>` : `<span class="badge">چاوەڕوان</span>`);
-              const noteHtml = o.note ? `<div class="order-line"><strong>٦. تێبینی:</strong> ${o.note}</div>` : "";
+              const noteHtml = o.note ? `<div class="order-line"><strong>٦. تێبینی:</strong> ${escapeHtml(o.note)}</div>` : "";
               return `
                 <div class="order-card">
                   <div class="row" style="justify-content:space-between;">
-                    <div class="order-line"><strong>١. ناو:</strong> ${o.buyerName || "-"}</div>
+                    <div class="order-line"><strong>١. ناو:</strong> ${escapeHtml(o.buyerName || "-")}</div>
                     ${badge}
                   </div>
-                  <div class="order-line"><strong>٢. داواکراو:</strong> ${itemsText || "-"}</div>
-                  <div class="order-line"><strong>٣. نرخی گشتی:</strong> <span class="price">${totalText}</span></div>
+                  <div class="order-line">
+                    <strong>٢. داواکراو:</strong>
+                    ${renderItemsListHtml(itemsList)}
+                  </div>
+                  <div class="order-line"><strong>٣. نرخی گشتی:</strong> <span class="price">${escapeHtml(totalText)}</span></div>
                   <div class="order-line"><strong>٤. لۆکەیشن:</strong> ${addr}</div>
-                  <div class="order-line"><strong>٥. مۆبایل:</strong> ${o.buyerPhone || "-"}</div>
+                  <div class="order-line"><strong>٥. مۆبایل:</strong> ${escapeHtml(o.buyerPhone || "-")}</div>
                   ${noteHtml}
                   <input id="msg-${d.id}" value="" placeholder="مەسج بۆ کڕیار (ئارەزوومەندانە)..." />
                   <div class="row">
@@ -1053,7 +1102,7 @@
                 </div>`;
             }).join("")
           : `<div class="muted">هیچ داواکارییەک نییە.</div>`;
-      } catch (e) { stack.innerHTML = `<div class="msg err">هەڵە: ${e.message}</div>`; }
+      } catch (e) { stack.innerHTML = `<div class="msg err">هەڵە: ${escapeHtml(e.message)}</div>`; }
     };
 
     onAuthStateChanged(auth, async (user) => {
