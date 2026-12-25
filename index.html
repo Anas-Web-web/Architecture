@@ -162,9 +162,9 @@
       <button onclick="toggleDrawer(false)">✕</button>
     </div>
     <button class="drawer-item" onclick="openAccountAction('name')">👤 گۆڕینی ناوی هەژمار</button>
-    <button class="drawer-item" onclick="openAccountAction('email')">✉️ گۆڕینی ئیمەیڵی هەژمار</button>
-    <button class="drawer-item" onclick="switchAccount()">🔄 گۆڕینی ئەکاونت (Switch)</button>
-    <button class="drawer-item danger-text" onclick="deleteAccount()">🗑️ سڕینەوەی هەژمار</button>
+    <button id="drawerEmailBtn" class="drawer-item" onclick="openAccountAction('email')">✉️ گۆڕینی ئیمەیڵی هەژمار</button>
+    <button id="drawerSwitchBtn" class="drawer-item" onclick="switchAccount()">🔄 گۆڕینی ئەکاونت (Switch)</button>
+    <button id="drawerDeleteBtn" class="drawer-item danger-text" onclick="openAccountAction('delete')">🗑️ سڕینەوەی هەژمار</button>
     <button class="drawer-item danger-text" onclick="logoutAll()">🚪 چوونە دەرەوە لە هەژمار</button>
   </aside>
 
@@ -174,8 +174,10 @@
         <h3 id="accountModalTitle" style="margin:0;">نوێکردنەوەی هەژمار</h3>
         <button onclick="closeAccountModal()">✕</button>
       </div>
+      <div id="accountModalHint" class="muted" style="display:none;"></div>
+      <input id="accountModalPass" type="password" placeholder="پاسۆردی ئێستات داخڵ بکە..." style="display:none;" />
       <input id="accountModalInput" placeholder="نرخی نوێ بنووسە..." />
-      <button class="primary" onclick="saveAccountAction()">پاشەکەوتکردن</button>
+      <button id="accountModalSubmit" class="primary" onclick="saveAccountAction()">پاشەکەوتکردن</button>
     </div>
   </div>
 
@@ -218,6 +220,7 @@
         </div>
 
         <div id="cpanel-register" style="display:none; flex-direction:column; gap:10px;">
+          <input id="custRegName" type="text" placeholder="ناوی هەژمار" />
           <input id="custRegEmail" type="email" placeholder="ئیمەیڵ" />
           <div class="pass-wrap">
             <input id="custRegPass" type="password" placeholder="پاسۆرد (لانیکەم ٦ پیت)" />
@@ -342,7 +345,7 @@
     import {
       getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword,
       signOut, onAuthStateChanged, sendEmailVerification, sendPasswordResetEmail,
-      updateProfile, updateEmail, deleteUser
+      updateProfile, verifyBeforeUpdateEmail, EmailAuthProvider, reauthenticateWithCredential, deleteUser
     } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
     import {
       getFirestore, collection, getDocs, addDoc, updateDoc, deleteDoc,
@@ -374,6 +377,7 @@
     let uploadedImageData = "";
     let currentView = "gate";
     let accountActionType = "";
+    let emailReauthDone = false;
     let unsubOrders = null;
 
     const isOwnerUser = (user) =>
@@ -381,6 +385,10 @@
 
     const setMsg = (text, type = "ok") => {
       document.getElementById("statusMsg").innerHTML = `<div class="msg ${type}">${text}</div>`;
+    };
+
+    const clearMsg = () => {
+      document.getElementById("statusMsg").innerHTML = "";
     };
 
     window.toggleDrawer = (open) => {
@@ -391,31 +399,122 @@
     window.openAccountAction = (type) => {
       toggleDrawer(false);
       accountActionType = type;
+      emailReauthDone = false;
       const u = auth.currentUser;
-      document.getElementById("accountModalTitle").textContent =
-        type === "name" ? "گۆڕینی ناوی هەژمار" : "گۆڕینی ئیمەیڵی هەژمار";
-      document.getElementById("accountModalInput").value =
-        type === "name" ? (u?.displayName || "") : (u?.email || "");
+      const isCust = Boolean(u && !isOwnerUser(u));
+
+      const titleEl = document.getElementById("accountModalTitle");
+      const hintEl = document.getElementById("accountModalHint");
+      const passEl = document.getElementById("accountModalPass");
+      const inputEl = document.getElementById("accountModalInput");
+      const btnEl = document.getElementById("accountModalSubmit");
+
+      hintEl.style.display = "none";
+      passEl.style.display = "none";
+      passEl.value = "";
+      inputEl.style.display = "block";
+      inputEl.value = "";
+
+      if (type === "name") {
+        titleEl.textContent = "گۆڕینی ناوی هەژمار";
+        inputEl.placeholder = "ناوی نوێ بنووسە...";
+        inputEl.value = u?.displayName || "";
+        btnEl.textContent = "پاشەکەوتکردن";
+      } else if (type === "email") {
+        titleEl.textContent = "گۆڕینی ئیمەیڵی هەژمار";
+        if (isCust) {
+          hintEl.textContent = "سەرەتا پاسۆردەکەت داخڵ بکە بۆ دڵنیابوونەوە.";
+          hintEl.style.display = "block";
+          passEl.style.display = "block";
+          inputEl.style.display = "none";
+          btnEl.textContent = "پشتڕاستکردنەوەی پاسۆرد";
+        } else {
+          inputEl.placeholder = "ئیمەیڵی نوێ...";
+          inputEl.value = u?.email || "";
+          btnEl.textContent = "پاشەکەوتکردن";
+        }
+      } else if (type === "delete") {
+        titleEl.textContent = "سڕینەوەی هەژمار";
+        hintEl.textContent = "بۆ سڕینەوەی هەژمارەکەت پاسۆردەکەت داخڵ بکە.";
+        hintEl.style.display = "block";
+        passEl.style.display = "block";
+        inputEl.style.display = "none";
+        btnEl.textContent = "سڕینەوەی هەژمار";
+      }
+
       document.getElementById("accountModal").classList.add("show");
     };
 
-    window.closeAccountModal = () => document.getElementById("accountModal").classList.remove("show");
+    window.closeAccountModal = () => {
+      emailReauthDone = false;
+      document.getElementById("accountModal").classList.remove("show");
+    };
 
     window.saveAccountAction = async () => {
       const u = auth.currentUser;
-      const val = document.getElementById("accountModalInput").value.trim();
-      if (!u || !val) return;
+      if (!u) return;
+      const isCust = !isOwnerUser(u);
+      const passEl = document.getElementById("accountModalPass");
+      const inputEl = document.getElementById("accountModalInput");
+      const hintEl = document.getElementById("accountModalHint");
+      const btnEl = document.getElementById("accountModalSubmit");
+
       try {
         if (accountActionType === "name") {
+          const val = inputEl.value.trim();
+          if (!val) return;
           await updateProfile(u, { displayName: val });
-          setMsg("ناوی هەژمار گۆڕدرا.");
-        } else {
-          await updateEmail(u, val);
-          setMsg("ئیمەیڵی هەژمار گۆڕدرا.");
+          closeAccountModal();
+          applyUI();
+          return;
         }
-        closeAccountModal();
-        applyUI();
-      } catch (e) { setMsg("هەڵە: " + e.message, "err"); }
+
+        if (accountActionType === "email") {
+          if (isCust && !emailReauthDone) {
+            const pass = passEl.value;
+            if (!pass) return setMsg("تکایە پاسۆردەکەت داخڵ بکە.", "err");
+            const cred = EmailAuthProvider.credential(u.email, pass);
+            await reauthenticateWithCredential(u, cred);
+            emailReauthDone = true;
+            passEl.style.display = "none";
+            inputEl.style.display = "block";
+            inputEl.placeholder = "ئیمەیڵی نوێ...";
+            inputEl.value = "";
+            inputEl.focus();
+            hintEl.textContent = "تکایە ئیمەیڵی نوێ داخڵ بکە";
+            hintEl.style.display = "block";
+            btnEl.textContent = "گۆڕینی ئیمەیڵ";
+            return;
+          }
+          const newEmail = inputEl.value.trim();
+          if (!newEmail) return setMsg("تکایە ئیمەیڵی نوێ داخڵ بکە", "err");
+          await verifyBeforeUpdateEmail(u, newEmail);
+          closeAccountModal();
+          setMsg("لینکی پشتڕاستکردنەوە بۆ ئیمەیڵی نوێ نێردرا.");
+          applyUI();
+          return;
+        }
+
+        if (accountActionType === "delete") {
+          const pass = passEl.value;
+          if (isCust) {
+            if (!pass) return setMsg("تکایە پاسۆردەکەت داخڵ بکە.", "err");
+            const cred = EmailAuthProvider.credential(u.email, pass);
+            await reauthenticateWithCredential(u, cred);
+          }
+          if (unsubOrders) { unsubOrders(); unsubOrders = null; }
+          await deleteUser(u);
+          closeAccountModal();
+          currentView = "gate";
+          applyUI();
+        }
+      } catch (e) {
+        if (accountActionType === "email" && isCust && !emailReauthDone) {
+          setMsg("پاسۆردەکەت هەڵەیە، دووبارە هەوڵ بدەوە.", "err");
+        } else {
+          setMsg("هەڵە: " + e.message, "err");
+        }
+      }
     };
 
     window.switchAccount = async () => {
@@ -424,19 +523,6 @@
       await signOut(auth);
       currentView = "gate";
       applyUI();
-    };
-
-    window.deleteAccount = async () => {
-      const u = auth.currentUser;
-      if (!u) return;
-      toggleDrawer(false);
-      if (unsubOrders) { unsubOrders(); unsubOrders = null; }
-      try {
-        await deleteUser(u);
-        currentView = "gate";
-        setMsg("هەژمارەکە سڕایەوە.");
-        applyUI();
-      } catch (e) { setMsg("هەڵە لە سڕینەوەی هەژمار: " + e.message, "err"); }
     };
 
     window.togglePass = (inputId, btn) => {
@@ -471,10 +557,20 @@
       document.getElementById("owner").classList.toggle("active", currentView === "owner");
 
       document.getElementById("mainHeader").classList.toggle("show", currentView !== "gate");
-      document.getElementById("headerTitle").textContent =
-        currentView === "owner" ? "پانێڵی بەڕێوەبەر" : "کەرەستەکانی ئەندازیاری";
+      if (custOk) {
+        document.getElementById("headerTitle").textContent = u.displayName || u.email || "هەژمار";
+      } else if (currentView === "owner") {
+        document.getElementById("headerTitle").textContent = "پانێڵی بەڕێوەبەر";
+      } else {
+        document.getElementById("headerTitle").textContent = "کەرەستەکانی ئەندازیاری";
+      }
+
       document.getElementById("menuBtn").style.display = (ownerOk || custOk) ? "inline-block" : "none";
       document.getElementById("drawerUserLabel").textContent = u?.displayName || u?.email || "هەژمار";
+
+      document.getElementById("drawerSwitchBtn").style.display = custOk ? "none" : "flex";
+      document.getElementById("drawerEmailBtn").style.display = "flex";
+      document.getElementById("drawerDeleteBtn").style.display = "flex";
 
       document.getElementById("ownerLoginBox").style.display = ownerOk ? "none" : "block";
       document.getElementById("ownerDashboard").style.display = ownerOk ? "block" : "none";
@@ -482,22 +578,26 @@
     }
 
     window.enterCustomerAuth = () => {
+      clearMsg();
       currentView = auth.currentUser && !isOwnerUser(auth.currentUser) ? "shop" : "customerAuth";
       applyUI();
       if (currentView === "shop") { loadProducts(); subscribeCustomerOrders(); }
     };
 
-    window.enterOwnerAuth = () => { currentView = "owner"; applyUI(); };
+    window.enterOwnerAuth = () => { clearMsg(); currentView = "owner"; applyUI(); };
 
     window.customerRegister = async () => {
+      const name = document.getElementById("custRegName").value.trim();
       const email = document.getElementById("custRegEmail").value.trim();
       const pass = document.getElementById("custRegPass").value;
       if (!email || pass.length < 6) {
         return setMsg("تکایە چێکی ئیمەیڵ و پاسۆردت بکەوە و دڵنیابە کە ڕاستە", "err");
       }
       try {
-        await createUserWithEmailAndPassword(auth, email, pass);
-        setMsg("هەژمارەکەت دروست کرا.");
+        const cred = await createUserWithEmailAndPassword(auth, email, pass);
+        if (name) await updateProfile(cred.user, { displayName: name });
+        clearMsg();
+        applyUI();
       } catch {
         setMsg("تکایە چێکی ئیمەیڵ و پاسۆردت بکەوە و دڵنیابە کە ڕاستە", "err");
       }
@@ -511,7 +611,7 @@
       }
       try {
         await signInWithEmailAndPassword(auth, email, pass);
-        setMsg("بەخێربێیت.");
+        clearMsg();
       } catch {
         setMsg("تکایە چێکی ئیمەیڵ و پاسۆردت بکەوە و دڵنیابە کە ڕاستە", "err");
       }
@@ -549,11 +649,13 @@
     };
 
     window.logoutAll = async () => {
+      const wasCust = Boolean(auth.currentUser && !isOwnerUser(auth.currentUser));
       toggleDrawer(false);
       if (unsubOrders) { unsubOrders(); unsubOrders = null; }
       await signOut(auth);
       currentView = "gate";
-      setMsg("چوویتە دەرەوە.");
+      if (wasCust) clearMsg();
+      else setMsg("چوویتە دەرەوە.");
       applyUI();
     };
 
@@ -570,7 +672,7 @@
           <div class="tracker-card">
             <div class="row" style="justify-content:space-between;">
               <strong>${itemsText || "داواکاری"}</strong>
-              <span class="badge ${delivered || approved ? "ok" : ""}">${delivered ? "ڕادەست کرا" : (approved ? "پەسەندکراوە" : "چاوەڕوان")}</span>
+              <span class="badge ${delivered \vert{}\vert{} approved ? "ok" : ""}">${delivered ? "ڕادەست کرا" : (approved ? "پەسەندکراوە" : "چاوەڕوان")}</span>
             </div>
             <div class="muted">نرخی گشتی: <span class="price">${totalText}</span></div>
             <div class="steps">
@@ -625,8 +727,7 @@
       const show = currentView === "shop" && totalQty > 0;
       bar.classList.toggle("show", show);
       if (show) {
-        document.getElementById("cartCountText").textContent = `${totalQty} دانە`;
-        document.getElementById("cartTotalText").textContent = `کۆی گشتی: ${totalPrice.toLocaleString()} IQD`;
+        document.getElementById("cartCountText").textContent = `${totalQty} دانە`; document.getElementById("cartTotalText").textContent = `کۆی گشتی: ${totalPrice.toLocaleString()} IQD`;
       }
     }
 
@@ -645,7 +746,7 @@
       document.getElementById("orderItemsPreview").innerHTML =
         entries.map(x => {
           const unit = Number(x.p.price || 0);
-          return `<div>• ${x.p.name} × ${x.qty} — <span class="muted">نرخی تاک: ${unit.toLocaleString()} IQD</span> (کۆ: ${(unit * x.qty).toLocaleString()} IQD)</div>`;
+          return `<div>• ${x.p.name} ×${x.qty} — <span class="muted">نرخی تاک: ${unit.toLocaleString()} IQD</span> (کۆ: ${(unit * x.qty).toLocaleString()} IQD)</div>`;
         }).join("") +
         `<div class="price" style="margin-top:4px;">کۆی گشتی: ${total.toLocaleString()} IQD</div>`;
       document.getElementById("buyerName").classList.remove("invalid");
@@ -709,7 +810,7 @@
       grid.innerHTML = productsCache.length
         ? productsCache.map(p => `
             <div class="card">
-              <img class="prod-img" src="${p.imageUrl || FALLBACK_IMG}" alt="${p.name || ""}" onerror="this.src='${FALLBACK_IMG}'" />
+              <img class="prod-img" src="${p.imageUrl || FALLBACK_IMG}" alt="${p.name \vert{}\vert{} ""}" onerror="this.src='${FALLBACK_IMG}'" />
               <strong>${p.name || p.id}</strong>
               <div class="price">${Number(p.price || 0).toLocaleString()} IQD</div>
               <div class="muted">${p.description || "کەڕەستەی ئەندازیاری"}</div>
@@ -725,7 +826,7 @@
       document.getElementById("adminProductsBody").innerHTML = productsCache.length
         ? productsCache.map(p => `
             <tr>
-              <td><img src="${p.imageUrl || FALLBACK_IMG}" style="width:56px;height:42px;object-fit:cover;border-radius:6px;" onerror="this.src='${FALLBACK_IMG}'" /></td>
+              <td><img src="${p.imageUrl \vert{}\vert{} FALLBACK_IMG}" style="width:56px;height:42px;object-fit:cover;border-radius:6px;" onerror="this.src='${FALLBACK_IMG}'" /></td>
               <td>${p.name || p.id}</td>
               <td>${Number(p.price || 0).toLocaleString()} IQD</td>
               <td><button class="danger" onclick="deleteProduct('${p.id}')">سڕینەوە</button></td>
@@ -764,10 +865,7 @@
 
       const itemText = entries.map(x => {
         const unit = Number(x.p.price || 0);
-        return `${x.p.name} × ${x.qty} (تاک: ${unit.toLocaleString()} IQD | کۆ: ${(unit * x.qty).toLocaleString()} IQD)`;
-      }).join(" | ");
-      const total = entries.reduce((s, x) => s + Number(x.p.price || 0) * x.qty, 0);
-      const totalText = `${total.toLocaleString()} IQD`;
+        return `${x.p.name} × ${x.qty} (تاک: ${unit.toLocaleString()} IQD | کۆ: ${(unit * x.qty).toLocaleString()} IQD)`; }).join(" \vert{} "); const total = entries.reduce((s, x) => s + Number(x.p.price \vert{}\vert{} 0) * x.qty, 0); const totalText = `${total.toLocaleString()} IQD`;
       const orderPayload = {
         buyerUid: u.uid, buyerEmail: u.email || "",
         buyerName, buyerPhone, address: buyerAddress || locationLink || "",
@@ -847,50 +945,4 @@
               const addr = o.address
                 ? (o.address.startsWith("http") ? `<a href="${o.address}" target="_blank" style="color:#f59e0b;">گۆگڵ ماپ</a>` : o.address)
                 : "-";
-              const badge = o.delivered ? `<span class="badge ok">ڕادەست کرا</span>`
-                : (o.approved ? `<span class="badge ok">پەسەندکراوە</span>` : `<span class="badge">چاوەڕوان</span>`);
-              const noteHtml = o.note ? `<div class="order-line"><strong>٦. تێبینی:</strong> ${o.note}</div>` : "";
-              return `
-                <div class="order-card">
-                  <div class="row" style="justify-content:space-between;">
-                    <div class="order-line"><strong>١. ناو:</strong> ${o.buyerName || "-"}</div>
-                    ${badge}
-                  </div>
-                  <div class="order-line"><strong>٢. داواکراو:</strong> ${itemsText || "-"}</div>
-                  <div class="order-line"><strong>٣. نرخی گشتی:</strong> <span class="price">${totalText}</span></div>
-                  <div class="order-line"><strong>٤. لۆکەیشن:</strong> ${addr}</div>
-                  <div class="order-line"><strong>٥. مۆبایل:</strong> ${o.buyerPhone || "-"}</div>
-                  ${noteHtml}
-                  <input id="msg-${d.id}" value="" placeholder="مەسج بۆ کڕیار (ئارەزوومەندانە)..." />
-                  <div class="row">
-                    <button class="ok-btn" onclick="approveOrderWithMessage('${d.id}')">پەسەندکردن و مەسج</button>
-                    <button class="primary" onclick="markOrderDelivered('${d.id}')">ڕادەست کرا</button>
-                    <button class="danger" onclick="deleteOrder('${d.id}')">سڕینەوە</button>
-                  </div>
-                </div>`;
-            }).join("")
-          : `<div class="muted">هیچ داواکارییەک نییە.</div>`;
-      } catch (e) { stack.innerHTML = `<div class="msg err">هەڵە: ${e.message}</div>`; }
-    };
-
-    onAuthStateChanged(auth, async (user) => {
-      if (unsubOrders) { unsubOrders(); unsubOrders = null; }
-      if (user && isOwnerUser(user)) {
-        if (!user.emailVerified) { currentView = "owner"; applyUI(); return; }
-        currentView = "owner"; applyUI();
-        await loadProducts(); await loadOrders();
-        return;
-      }
-      if (user) {
-        currentView = "shop"; applyUI();
-        await loadProducts(); subscribeCustomerOrders();
-        return;
-      }
-      if (currentView === "shop") currentView = "gate";
-      applyUI();
-    });
-
-    applyUI();
-  </script>
-</body>
-</html>
+              const badge = o.delivered ? `<span class="badge ok">ڕادە
