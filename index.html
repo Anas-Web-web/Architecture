@@ -565,16 +565,18 @@
       list.innerHTML = orders.map(o => {
         const approved = Boolean(o.approved);
         const delivered = Boolean(o.delivered);
+        const { itemsText, totalText } = parseOrderParts(o);
         return `
           <div class="tracker-card">
             <div class="row" style="justify-content:space-between;">
-              <strong>${o.item || "داواکاری"}</strong>
+              <strong>${itemsText || "داواکاری"}</strong>
               <span class="badge ${delivered || approved ? "ok" : ""}">${delivered ? "ڕادەست کرا" : (approved ? "پەسەندکراوە" : "چاوەڕوان")}</span>
             </div>
+            <div class="muted">نرخی گشتی: <span class="price">${totalText}</span></div>
             <div class="steps">
               <div class="step-item ${approved ? "done" : ""}">
                 <span class="dot"></span>
-                <span>${approved ? "بە کەمترین کات دەگاتە دەستت" : "داواکاریەکەت لە پەسەندکردن دایە"}</span>
+                <span>${approved ? "پەسەندکراوە؛ لە ماوەیەکی کەم دەگاتە دەستت." : "داواکاریەکەت لە پەسەندکردن دایە"}</span>
               </div>
               <div class="step-item ${delivered ? "done" : ""}">
                 <span class="dot"></span>
@@ -641,7 +643,10 @@
       if (!entries.length) return setMsg("سەرەتا کەرەستەیەک زیاد بکە.", "err");
       const total = entries.reduce((s, x) => s + Number(x.p.price || 0) * x.qty, 0);
       document.getElementById("orderItemsPreview").innerHTML =
-        entries.map(x => `<div>• ${x.p.name} × ${x.qty} (${(Number(x.p.price || 0) * x.qty).toLocaleString()} IQD)</div>`).join("") +
+        entries.map(x => {
+          const unit = Number(x.p.price || 0);
+          return `<div>• ${x.p.name} × ${x.qty} — <span class="muted">نرخی تاک: ${unit.toLocaleString()} IQD</span> (کۆ: ${(unit * x.qty).toLocaleString()} IQD)</div>`;
+        }).join("") +
         `<div class="price" style="margin-top:4px;">کۆی گشتی: ${total.toLocaleString()} IQD</div>`;
       document.getElementById("buyerName").classList.remove("invalid");
       document.getElementById("buyerNameErr").style.display = "none";
@@ -757,7 +762,10 @@
       if (!entries.length) return setMsg("کەرەستەیەک هەڵبژێرە.", "err");
       if (buyerPhone.length < 7) return setMsg("ژمارە مۆبایل مەرجە.", "err");
 
-      const itemText = entries.map(x => `${x.p.name} × ${x.qty}`).join(" | ");
+      const itemText = entries.map(x => {
+        const unit = Number(x.p.price || 0);
+        return `${x.p.name} × ${x.qty} (نرخی تاک: ${unit.toLocaleString()} IQD)`;
+      }).join(" | ");
       const total = entries.reduce((s, x) => s + Number(x.p.price || 0) * x.qty, 0);
       const totalText = `${total.toLocaleString()} IQD`;
       const orderPayload = {
