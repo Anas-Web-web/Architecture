@@ -91,9 +91,7 @@
     }
     .social-btn:hover { background: rgba(255,255,255,.1); border-color: rgba(255,255,255,.28); }
     .social-icon { display: flex; align-items: center; justify-content: center; font-size: 1.15rem; }
-    .auth-divider {
-      color: var(--muted); font-size: .88rem; margin: 2px 0;
-    }
+    .auth-divider { color: var(--muted); font-size: .88rem; margin: 2px 0; }
     .email-outline-btn {
       width: 100%; padding: 13px 16px; border-radius: 14px;
       background: rgba(14,19,24,.7); border: 1px solid rgba(255,255,255,.18);
@@ -498,7 +496,8 @@
     import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
     import {
       getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword,
-      signInWithPopup, GoogleAuthProvider, OAuthProvider, FacebookAuthProvider,
+      signInWithPopup, signInWithRedirect, getRedirectResult,
+      GoogleAuthProvider, OAuthProvider, FacebookAuthProvider,
       signOut, onAuthStateChanged, sendEmailVerification, sendPasswordResetEmail,
       updateProfile, verifyBeforeUpdateEmail, deleteUser,
       EmailAuthProvider, reauthenticateWithCredential
@@ -823,9 +822,14 @@
 
     window.providerLogin = async (providerKey) => {
       let provider;
-      if (providerKey === "google") provider = new GoogleAuthProvider();
-      else if (providerKey === "apple") provider = new OAuthProvider("apple.com");
-      else provider = new FacebookAuthProvider();
+      if (providerKey === "google") {
+        provider = new GoogleAuthProvider();
+        provider.setCustomParameters({ prompt: "select_account" });
+      } else if (providerKey === "apple") {
+        provider = new OAuthProvider("apple.com");
+      } else {
+        provider = new FacebookAuthProvider();
+      }
 
       try {
         const cred = await signInWithPopup(auth, provider);
@@ -835,10 +839,31 @@
         }
         clearMsg();
       } catch (e) {
-        if (e?.code === "auth/popup-closed-by-user") return;
+        if (e?.code === "auth/popup-closed-by-user" || e?.code === "auth/cancelled-popup-request") return;
+        if (
+          e?.code === "auth/popup-blocked" ||
+          e?.code === "auth/operation-not-supported-in-this-environment"
+        ) {
+          setMsg("گواستنەوە بۆ لیستی هەژمارەکان...");
+          await signInWithRedirect(auth, provider);
+          return;
+        }
         setMsg(`چوونەژوورەوە بە ${providerKey} چالاک نەکراوە یان کێشەی هەیە (${e?.code || "auth"}).`, "err");
       }
     };
+
+    getRedirectResult(auth)
+      .then(async (res) => {
+        if (res?.user && isOwnerUser(res.user)) {
+          await signOut(auth);
+          setMsg("تکایە لە بەشی بەڕێوەبەرەوە داخڵ ببە.", "err");
+        }
+      })
+      .catch((e) => {
+        if (e?.code && e.code !== "auth/popup-closed-by-user") {
+          setMsg(`هەڵە لە چوونەژوورەوە (${e.code}): ${e.message}`, "err");
+        }
+      });
 
     window.customerRegister = async () => {
       const name = document.getElementById("custRegName").value.trim();
