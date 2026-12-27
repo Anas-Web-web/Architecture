@@ -127,9 +127,16 @@
       display: flex; align-items: center; justify-content: space-between;
       background: var(--panel-2); border: 1px solid var(--border); border-radius: 12px; padding: 6px 10px;
     }
-    .msg { padding: 12px 14px; border-radius: 10px; margin-bottom: 14px; font-size: .9rem; }
-    .msg.ok { background: rgba(16,185,129,.15); border: 1px solid var(--ok); color: #a7f3d0; }
-    .msg.err { background: rgba(239,68,68,.15); border: 1px solid var(--err); color: #fecaca; }
+    .toast-wrap {
+      position: fixed; top: 72px; left: 50%; transform: translateX(-50%);
+      width: min(540px, calc(100% - 24px)); z-index: 100; pointer-events: none;
+    }
+    .msg {
+      padding: 12px 14px; border-radius: 10px; font-size: .9rem;
+      box-shadow: 0 12px 28px rgba(0,0,0,.45); background: var(--panel);
+    }
+    .msg.ok { background: rgba(16,185,129,.95); border: 1px solid var(--ok); color: #06281e; font-weight: 600; }
+    .msg.err { background: rgba(239,68,68,.95); border: 1px solid var(--err); color: #fff; font-weight: 600; }
     .tracker-wrap { display: none; flex-direction: column; gap: 12px; margin-bottom: 18px; }
     .tracker-wrap.show { display: flex; }
     .tracker-card {
@@ -228,6 +235,8 @@
     <button id="menuBtn" style="display:none; font-size:1.25rem; padding:6px 12px;" onclick="toggleDrawer(true)">☰</button>
   </header>
 
+  <div id="statusMsg" class="toast-wrap"></div>
+
   <div id="drawerBackdrop" class="drawer-backdrop" onclick="toggleDrawer(false)"></div>
   <aside id="accountDrawer" class="drawer">
     <div class="row" style="justify-content:space-between; margin-bottom:6px;">
@@ -236,6 +245,7 @@
     </div>
     <button class="drawer-item" onclick="openAccountAction('name')">👤 گۆڕینی ناوی هەژمار</button>
     <button id="drawerEmailBtn" class="drawer-item" onclick="openAccountAction('email')">✉️ گۆڕینی ئیمەیڵی هەژمار</button>
+    <button id="drawerPasswordBtn" class="drawer-item" onclick="openAccountAction('password')">🔑 گۆڕینی پاسۆرد</button>
     <button id="drawerDeliveredBtn" class="drawer-item" onclick="openDeliveredSection()">📦 داواکارییە ڕادەستکراوەکان</button>
     <button id="drawerSwitchBtn" class="drawer-item" onclick="switchAccount()">🔄 گۆڕینی ئەکاونت (Switch)</button>
     <button id="drawerDeleteBtn" class="drawer-item danger-text" onclick="deleteAccount()">🗑️ سڕینەوەی هەژمار</button>
@@ -268,11 +278,32 @@
         </div>
       </div>
 
-      <div id="accountDeleteBox" style="display:none; flex-direction:column; gap:10px;">
-        <div class="msg err" style="margin:0;">بۆ سڕینەوەی هەژمار، پاسۆردەکەت داخڵ بکە:</div>
+      <div id="accountPasswordBox" style="display:none; flex-direction:column; gap:10px;">
+        <div id="passwordModeNotice" class="msg ok" style="margin:0;"></div>
+        <div id="oldPassWrap" style="display:none; flex-direction:column; gap:8px;">
+          <div class="pass-wrap">
+            <input id="oldPassInput" type="password" placeholder="پاسۆردی کۆن..." />
+            <button type="button" class="eye-btn" onclick="togglePass('oldPassInput', this)">👁️</button>
+          </div>
+          <button type="button" onclick="openForgotModal('customer')">فۆڕگێت پاسۆرد (ناردنی لینکی ڤێریفای بە ئیمەیڵ)</button>
+        </div>
         <div class="pass-wrap">
-          <input id="deleteVerifyPassInput" type="password" placeholder="پاسۆرد..." />
-          <button type="button" class="eye-btn" onclick="togglePass('deleteVerifyPassInput', this)">👁️</button>
+          <input id="newPassInput" type="password" placeholder="پاسۆردی نوێ (لانیکەم ٦ پیت)..." />
+          <button type="button" class="eye-btn" onclick="togglePass('newPassInput', this)">👁️</button>
+        </div>
+        <button class="primary" onclick="saveAccountPassword()">پاشەکەوتکردنی پاسۆرد</button>
+      </div>
+
+      <div id="accountDeleteBox" style="display:none; flex-direction:column; gap:10px;">
+        <div id="deleteGoogleNotice" class="msg ok" style="margin:0; display:none;">
+          بۆ سڕینەوەی هەژمارەکە، لە پەنجەرەی Google هەژمارەکەت پشتڕاست بکەوە.
+        </div>
+        <div id="deletePassWrap" style="display:none; flex-direction:column; gap:8px;">
+          <div class="msg err" style="margin:0;">بۆ سڕینەوەی هەژمار، پاسۆردەکەت داخڵ بکە:</div>
+          <div class="pass-wrap">
+            <input id="deleteVerifyPassInput" type="password" placeholder="پاسۆرد..." />
+            <button type="button" class="eye-btn" onclick="togglePass('deleteVerifyPassInput', this)">👁️</button>
+          </div>
         </div>
         <button class="danger" onclick="confirmDeleteCustomerAccount()">دڵنیاکردنەوە و سڕینەوەی هەژمار</button>
       </div>
@@ -286,8 +317,6 @@
   </div>
 
   <main>
-    <div id="statusMsg"></div>
-
     <section id="roleGate" class="gate">
       <div class="gate-box">
         <svg width="64" height="64" viewBox="0 0 48 48" fill="none" style="margin:0 auto;">
@@ -487,6 +516,7 @@
       GoogleAuthProvider, signOut, onAuthStateChanged,
       sendEmailVerification, sendPasswordResetEmail,
       updateProfile, verifyBeforeUpdateEmail, deleteUser,
+      updatePassword, linkWithCredential, reauthenticateWithPopup,
       EmailAuthProvider, reauthenticateWithCredential
     } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
     import {
@@ -522,10 +552,17 @@
     let emailReauthVerified = false;
     let forgotRole = "customer";
     let isSubmittingOrder = false;
+    let toastTimer = null;
 
     const normalizeEmail = (e) => (e || "").trim().toLowerCase();
     const isOwnerUser = (user) =>
       Boolean(user && normalizeEmail(user.email) === OWNER_EMAIL);
+
+    const hasPasswordProvider = (user) =>
+      Boolean(user?.providerData?.some(p => p.providerId === "password"));
+
+    const hasGoogleProvider = (user) =>
+      Boolean(user?.providerData?.some(p => p.providerId === "google.com"));
 
     function formatDateTimeLines(dateObj = new Date()) {
       const d = dateObj instanceof Date ? dateObj : new Date(dateObj);
@@ -549,12 +586,18 @@
       if (errEl) errEl.style.display = "none";
     };
 
-    const setMsg = (text, type = "ok") => {
-      document.getElementById("statusMsg").innerHTML = `<div class="msg ${type}">${text}</div>`;
+    const clearMsg = () => {
+      if (toastTimer) { clearTimeout(toastTimer); toastTimer = null; }
+      document.getElementById("statusMsg").innerHTML = "";
     };
 
-    const clearMsg = () => {
-      document.getElementById("statusMsg").innerHTML = "";
+    const setMsg = (text, type = "ok") => {
+      clearMsg();
+      document.getElementById("statusMsg").innerHTML = `<div class="msg ${type}">${text}</div>`;
+      toastTimer = setTimeout(() => {
+        document.getElementById("statusMsg").innerHTML = "";
+        toastTimer = null;
+      }, 5000);
     };
 
     const setModalFeedback = (text, type = "err") => {
@@ -587,6 +630,7 @@
       setModalFeedback("");
       document.getElementById("accountNameBox").style.display = "none";
       document.getElementById("accountEmailBox").style.display = "none";
+      document.getElementById("accountPasswordBox").style.display = "none";
       document.getElementById("accountDeleteBox").style.display = "none";
       document.getElementById("forgotPassBox").style.display = "none";
     }
@@ -609,9 +653,24 @@
         document.getElementById("newEmailInput").value = "";
         document.getElementById("newEmailStep").style.display = "none";
         document.getElementById("accountEmailBox").style.display = "flex";
+      } else if (type === "password") {
+        if (isOwnerUser(u)) return;
+        const hasPass = hasPasswordProvider(u);
+        document.getElementById("accountModalTitle").textContent =
+          hasPass ? "گۆڕینی پاسۆرد" : "دانانی پاسۆردی نوێ";
+        document.getElementById("passwordModeNotice").textContent = hasPass
+          ? "پاسۆردی کۆن و پاسۆردی نوێ داخڵ بکە."
+          : "ئەم هەژمارە پاسۆردی نییە؛ پاسۆردی نوێ داخڵ بکە.";
+        document.getElementById("oldPassWrap").style.display = hasPass ? "flex" : "none";
+        document.getElementById("oldPassInput").value = "";
+        document.getElementById("newPassInput").value = "";
+        document.getElementById("accountPasswordBox").style.display = "flex";
       } else if (type === "delete") {
         if (isOwnerUser(u)) return;
+        const hasPass = hasPasswordProvider(u);
         document.getElementById("accountModalTitle").textContent = "سڕینەوەی هەژمار";
+        document.getElementById("deletePassWrap").style.display = hasPass ? "flex" : "none";
+        document.getElementById("deleteGoogleNotice").style.display = hasPass ? "none" : "block";
         document.getElementById("deleteVerifyPassInput").value = "";
         document.getElementById("accountDeleteBox").style.display = "flex";
       }
@@ -629,7 +688,7 @@
         inp.value = OWNER_EMAIL;
         inp.readOnly = true;
       } else {
-        inp.value = document.getElementById("custLoginEmail").value.trim();
+        inp.value = auth.currentUser?.email || document.getElementById("custLoginEmail").value.trim();
         inp.readOnly = false;
       }
       document.getElementById("forgotPassBox").style.display = "flex";
@@ -646,6 +705,7 @@
         await updateProfile(u, { displayName: val });
         closeAccountModal();
         applyUI();
+        setMsg("ناوی هەژمار نوێ کرایەوە.");
       } catch (e) {
         setModalFeedback("هەڵە: " + e.message, "err");
       }
@@ -678,27 +738,76 @@
       try {
         await verifyBeforeUpdateEmail(u, newEmail);
         closeAccountModal();
-        setMsg("لینکی دڵنیاکردنەوە بۆ ئیمەیڵی نوێ نێردرا؛ بەشی سپام (Spam) سەیر بکە، و دوای پشتڕاستکردنەوە ئیمەیڵەکە دەگۆڕدرێت.");
+        setMsg("لینکی دڵنیاکردنەوە بۆ ئیمەیڵی نوێ نێردرا؛ بەشی سپام (Spam) سەیر بکە.");
       } catch (e) {
         setModalFeedback("هەڵە لە گۆڕینی ئیمەیڵ: " + e.message, "err");
+      }
+    };
+
+    window.saveAccountPassword = async () => {
+      const u = auth.currentUser;
+      if (!u || isOwnerUser(u)) return;
+      const newPass = document.getElementById("newPassInput").value;
+      if (newPass.length < 6) {
+        return setModalFeedback("پاسۆردی نوێ دەبێت لانیکەم ٦ پیت بێت.", "err");
+      }
+      try {
+        if (hasPasswordProvider(u)) {
+          const oldPass = document.getElementById("oldPassInput").value;
+          if (!oldPass || !u.email) {
+            return setModalFeedback("تکایە پاسۆردی کۆن داخڵ بکە.", "err");
+          }
+          const cred = EmailAuthProvider.credential(u.email, oldPass);
+          await reauthenticateWithCredential(u, cred);
+          await updatePassword(u, newPass);
+          closeAccountModal();
+          setMsg("پاسۆرد بە سەرکەوتوویی گۆڕدرا.");
+        } else {
+          if (!u.email) {
+            return setModalFeedback("ئەم هەژمارە ئیمەیڵی نییە بۆ دانانی پاسۆرد.", "err");
+          }
+          const cred = EmailAuthProvider.credential(u.email, newPass);
+          await linkWithCredential(u, cred);
+          closeAccountModal();
+          setMsg("پاسۆردی نوێ بە هەژمارەکەتەوە بەسترا.");
+        }
+      } catch (e) {
+        if (e?.code === "auth/wrong-password" || e?.code === "auth/invalid-credential") {
+          return setModalFeedback("پاسۆردی کۆن هەڵەیە.", "err");
+        }
+        if (e?.code === "auth/requires-recent-login") {
+          return setModalFeedback("جارێک بچۆ دەرەوە و دووبارە داخڵ ببە، پاشان هەوڵ بدەرەوە.", "err");
+        }
+        setModalFeedback(`هەڵە: ${e?.message || "نەتوانرا پاسۆرد پاشەکەوت بکرێت"}`, "err");
       }
     };
 
     window.confirmDeleteCustomerAccount = async () => {
       const u = auth.currentUser;
       if (!u || isOwnerUser(u)) return;
-      const pass = document.getElementById("deleteVerifyPassInput").value;
-      if (!u.email || !pass) return setModalFeedback("تکایە پاسۆردەکەت داخڵ بکە.", "err");
       try {
-        const cred = EmailAuthProvider.credential(u.email, pass);
-        await reauthenticateWithCredential(u, cred);
+        if (hasPasswordProvider(u)) {
+          const pass = document.getElementById("deleteVerifyPassInput").value;
+          if (!u.email || !pass) return setModalFeedback("تکایە پاسۆردەکەت داخڵ بکە.", "err");
+          const cred = EmailAuthProvider.credential(u.email, pass);
+          await reauthenticateWithCredential(u, cred);
+        } else if (hasGoogleProvider(u)) {
+          const provider = new GoogleAuthProvider();
+          provider.setCustomParameters({ prompt: "select_account" });
+          await reauthenticateWithPopup(u, provider);
+        } else {
+          return setModalFeedback("ناتوانرێت ئەم هەژمارە پشتڕاست بکرێتەوە.", "err");
+        }
+
         if (unsubOrders) { unsubOrders(); unsubOrders = null; }
         await deleteUser(u);
         closeAccountModal();
         currentView = "gate";
         applyUI();
-      } catch {
-        setModalFeedback("پاسۆردەکە هەڵەیە یان نەتوانرا هەژمارەکە بسڕدرێتەوە.", "err");
+        setMsg("هەژمارەکە بە سەرکەوتوویی سڕایەوە.");
+      } catch (e) {
+        if (e?.code === "auth/popup-closed-by-user") return;
+        setModalFeedback("پشتڕاستکردنەوە سەرکەوتوو نەبوو یان نەتوانرا هەژمار بسڕدرێتەوە.", "err");
       }
     };
 
@@ -792,6 +901,7 @@
       document.getElementById("drawerDeliveredBtn").style.display = ownerOk ? "flex" : "none";
       document.getElementById("drawerSwitchBtn").style.display = ownerOk ? "flex" : "none";
       document.getElementById("drawerEmailBtn").style.display = custOk ? "flex" : "none";
+      document.getElementById("drawerPasswordBtn").style.display = custOk ? "flex" : "none";
       document.getElementById("drawerDeleteBtn").style.display = custOk ? "flex" : "none";
 
       document.getElementById("ownerLoginBox").style.display = ownerOk ? "none" : "block";
