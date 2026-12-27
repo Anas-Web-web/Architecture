@@ -424,11 +424,6 @@
       </div>
 
       <div id="ownerDashboard" style="display:none;">
-        <div class="row" style="justify-content:space-between; margin-bottom:10px;">
-          <button type="button" onclick="backFromOwnerDashboard()">→ گەڕانەوە بۆ سەرەتا</button>
-          <span class="muted">پانێڵی بەڕێوەبەر</span>
-        </div>
-
         <div class="admin-tabs">
           <button id="tab-add" class="active-tab" onclick="switchAdminTab('add')">زیادکردنی کەرەستە</button>
           <button id="tab-orders" onclick="switchAdminTab('orders')">لیستی داواکراوەکان</button>
@@ -591,17 +586,15 @@
     function updateBackBtn() {
       const btn = document.getElementById("backBtn");
       if (!btn) return;
+      const u = auth.currentUser;
+      const ownerOk = Boolean(u && isOwnerUser(u) && u.emailVerified);
       const modalOpen =
         document.getElementById("accountModal")?.classList.contains("show") ||
         document.getElementById("orderModal")?.classList.contains("show") ||
         document.getElementById("accountDrawer")?.classList.contains("show");
-      btn.style.display = (modalOpen || currentView === "customerAuth") ? "inline-block" : "none";
+      const show = modalOpen || currentView === "customerAuth" || (currentView === "owner" && ownerOk);
+      btn.style.display = show ? "inline-block" : "none";
     }
-
-    window.backFromOwnerDashboard = () => {
-      currentView = "gate";
-      applyUI();
-    };
 
     window.handleBackNav = () => {
       if (document.getElementById("accountModal")?.classList.contains("show")) {
@@ -616,7 +609,7 @@
         toggleDrawer(false);
         return;
       }
-      if (currentView === "customerAuth") {
+      if (currentView === "customerAuth" || currentView === "owner") {
         currentView = "gate";
         applyUI();
       }
