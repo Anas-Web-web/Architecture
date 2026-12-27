@@ -59,7 +59,6 @@
     }
     .panel { max-width: 480px; margin: 0 auto; }
 
-    /* شێوازی نوێی بەشی چوونەژوورەوەی کڕیار */
     .auth-cinema {
       min-height: calc(100vh - 120px);
       display: flex; align-items: center; justify-content: center;
@@ -320,18 +319,6 @@
             <span></span>
           </button>
 
-          <button type="button" class="social-btn" onclick="providerLogin('apple')">
-            <span class="social-icon"></span>
-            <span>Apple</span>
-            <span></span>
-          </button>
-
-          <button type="button" class="social-btn" onclick="providerLogin('facebook')">
-            <span class="social-icon" style="color:#3b82f6; font-weight:700;">f</span>
-            <span>Facebook</span>
-            <span></span>
-          </button>
-
           <div class="auth-divider">یان</div>
 
           <button type="button" class="email-outline-btn" onclick="toggleCustomerAuthPanel('login')">
@@ -497,8 +484,8 @@
     import {
       getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword,
       signInWithPopup, signInWithRedirect, getRedirectResult,
-      GoogleAuthProvider, OAuthProvider, FacebookAuthProvider,
-      signOut, onAuthStateChanged, sendEmailVerification, sendPasswordResetEmail,
+      GoogleAuthProvider, signOut, onAuthStateChanged,
+      sendEmailVerification, sendPasswordResetEmail,
       updateProfile, verifyBeforeUpdateEmail, deleteUser,
       EmailAuthProvider, reauthenticateWithCredential
     } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
@@ -821,15 +808,9 @@
     window.enterOwnerAuth = () => { currentView = "owner"; applyUI(); };
 
     window.providerLogin = async (providerKey) => {
-      let provider;
-      if (providerKey === "google") {
-        provider = new GoogleAuthProvider();
-        provider.setCustomParameters({ prompt: "select_account" });
-      } else if (providerKey === "apple") {
-        provider = new OAuthProvider("apple.com");
-      } else {
-        provider = new FacebookAuthProvider();
-      }
+      if (providerKey !== "google") return;
+      const provider = new GoogleAuthProvider();
+      provider.setCustomParameters({ prompt: "select_account" });
 
       try {
         const cred = await signInWithPopup(auth, provider);
@@ -848,7 +829,7 @@
           await signInWithRedirect(auth, provider);
           return;
         }
-        setMsg(`چوونەژوورەوە بە ${providerKey} چالاک نەکراوە یان کێشەی هەیە (${e?.code || "auth"}).`, "err");
+        setMsg(`چوونەژوورەوە بە Google کێشەی هەیە (${e?.code || "auth"}).`, "err");
       }
     };
 
