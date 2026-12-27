@@ -420,6 +420,7 @@
         <div class="row">
           <button class="primary" style="flex:1;" onclick="ownerLogin()">چوونەژوورەوە</button>
           <button type="button" onclick="openForgotModal('owner')">فۆڕگێت پاسۆرد</button>
+          <button type="button" onclick="backToGate()">→ گەڕانەوە</button>
         </div>
       </div>
 
@@ -586,15 +587,17 @@
     function updateBackBtn() {
       const btn = document.getElementById("backBtn");
       if (!btn) return;
-      const u = auth.currentUser;
-      const ownerOk = Boolean(u && isOwnerUser(u) && u.emailVerified);
       const modalOpen =
         document.getElementById("accountModal")?.classList.contains("show") ||
         document.getElementById("orderModal")?.classList.contains("show") ||
         document.getElementById("accountDrawer")?.classList.contains("show");
-      const show = modalOpen || currentView === "customerAuth" || (currentView === "owner" && ownerOk);
-      btn.style.display = show ? "inline-block" : "none";
+      btn.style.display = (modalOpen || currentView === "customerAuth") ? "inline-block" : "none";
     }
+
+    window.backToGate = () => {
+      currentView = "gate";
+      applyUI();
+    };
 
     window.handleBackNav = () => {
       if (document.getElementById("accountModal")?.classList.contains("show")) {
@@ -609,7 +612,7 @@
         toggleDrawer(false);
         return;
       }
-      if (currentView === "customerAuth" || currentView === "owner") {
+      if (currentView === "customerAuth") {
         currentView = "gate";
         applyUI();
       }
