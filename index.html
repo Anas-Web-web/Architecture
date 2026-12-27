@@ -424,6 +424,11 @@
       </div>
 
       <div id="ownerDashboard" style="display:none;">
+        <div class="row" style="justify-content:space-between; margin-bottom:10px;">
+          <button type="button" onclick="backFromOwnerDashboard()">→ گەڕانەوە بۆ سەرەتا</button>
+          <span class="muted">پانێڵی بەڕێوەبەر</span>
+        </div>
+
         <div class="admin-tabs">
           <button id="tab-add" class="active-tab" onclick="switchAdminTab('add')">زیادکردنی کەرەستە</button>
           <button id="tab-orders" onclick="switchAdminTab('orders')">لیستی داواکراوەکان</button>
@@ -564,7 +569,6 @@
     let isSubmittingOrder = false;
     let toastTimer = null;
     let navStack = [];
-    let ignorePopState = false;
 
     const normalizeEmail = (e) => (e || "").trim().toLowerCase();
     const isOwnerUser = (user) =>
@@ -580,72 +584,45 @@
       const last = navStack[navStack.length - 1];
       if (last && last.type === entry.type && last.value === entry.value) return;
       navStack.push(entry);
-      try {
-        history.pushState({ appNav: entry }, "", location.href);
-      } catch {}
+      try { history.pushState({ appNav: entry }, "", location.href); } catch {}
       updateBackBtn();
     }
 
     function updateBackBtn() {
       const btn = document.getElementById("backBtn");
       if (!btn) return;
-      const u = auth.currentUser;
-      const ownerOk = Boolean(u && isOwnerUser(u) && u.emailVerified);
-      const activeAdminTab = document.querySelector(".admin-tab-panel.active")?.id || "";
-      const show =
+      const modalOpen =
         document.getElementById("accountModal")?.classList.contains("show") ||
         document.getElementById("orderModal")?.classList.contains("show") ||
-        document.getElementById("accountDrawer")?.classList.contains("show") ||
-        currentView === "customerAuth" ||
-        (currentView === "owner" && ownerOk && activeAdminTab !== "add");
-      btn.style.display = show ? "inline-block" : "none";
+        document.getElementById("accountDrawer")?.classList.contains("show");
+      btn.style.display = (modalOpen || currentView === "customerAuth") ? "inline-block" : "none";
     }
+
+    window.backFromOwnerDashboard = () => {
+      currentView = "gate";
+      applyUI();
+    };
 
     window.handleBackNav = () => {
       if (document.getElementById("accountModal")?.classList.contains("show")) {
         closeAccountModal();
-        updateBackBtn();
         return;
       }
       if (document.getElementById("orderModal")?.classList.contains("show")) {
         closeOrderModal();
-        updateBackBtn();
         return;
       }
       if (document.getElementById("accountDrawer")?.classList.contains("show")) {
         toggleDrawer(false);
-        updateBackBtn();
         return;
       }
-
-      const u = auth.currentUser;
-      const ownerOk = Boolean(u && isOwnerUser(u) && u.emailVerified);
-      if (currentView === "owner" && ownerOk) {
-        const activeTab = document.querySelector(".admin-tab-panel.active")?.id;
-        if (activeTab === "admin-tab-delivered") {
-          switchAdminTab("orders");
-          updateBackBtn();
-          return;
-        }
-        if (activeTab === "admin-tab-orders" || activeTab === "admin-tab-products") {
-          switchAdminTab("add");
-          updateBackBtn();
-          return;
-        }
-      }
-
       if (currentView === "customerAuth") {
         currentView = "gate";
         applyUI();
-        updateBackBtn();
       }
     };
 
     window.addEventListener("popstate", () => {
-      if (ignorePopState) {
-        ignorePopState = false;
-        return;
-      }
       if (navStack.length > 0) {
         navStack.pop();
         handleBackNav();
@@ -658,13 +635,11 @@
       const day = String(d.getDate()).padStart(2, "0");
       const month = String(d.getMonth() + 1).padStart(2, "0");
       const year = d.getFullYear();
-
       let hours = d.getHours();
       const minutes = String(d.getMinutes()).padStart(2, "0");
       const ampm = hours >= 12 ? "PM" : "AM";
       hours = hours % 12;
       if (hours === 0) hours = 12;
-
       return `${hours}:${minutes}${ampm} — ${day}\\${month}\\${year}`;
     }
 
@@ -963,8 +938,6 @@
       document.getElementById("tab-" + tabName)?.classList.add("active-tab");
       document.querySelectorAll(".admin-tab-panel").forEach(p => p.classList.remove("active"));
       document.getElementById("admin-tab-" + tabName)?.classList.add("active");
-      pushNavState({ type: "adminTab", value: tabName });
-      updateBackBtn();
     };
 
     function applyUI() {
@@ -1145,12 +1118,10 @@
       const match = raw.match(/^(.*?)\s*\(([^()]+)\)\s*$/);
       const itemsText = o.itemsText || (match ? match[1].trim() : raw);
       const totalText = o.totalText || (match ? match[2].trim() : "-");
-
       const parts = String(itemsText || "")
         .split(/\s*\|\|\s*|\s*\|\s*/)
         .map(x => x.trim())
         .filter(Boolean);
-
       const itemsList = [];
       for (let i = 0; i < parts.length; i++) {
         const cur = parts[i];
@@ -1438,7 +1409,6 @@
       const addrEl = document.getElementById("buyerAddress");
       const nameEl = document.getElementById("buyerName");
       const phoneEl = document.getElementById("buyerPhone");
-
       const addrErrEl = document.getElementById("buyerAddressErr");
       const nameErrEl = document.getElementById("buyerNameErr");
       const phoneErrEl = document.getElementById("buyerPhoneErr");
@@ -1454,36 +1424,14 @@
       clearFieldError("buyerPhone", "buyerPhoneErr");
 
       let firstInvalid = null;
-      if (!buyerAddress) {
-        addrEl.classList.add("invalid");
-        addrErrEl.textContent = "تکایە ناونیشان دابنێ";
-        addrErrEl.style.display = "block";
-        if (!firstInvalid) firstInvalid = addrEl;
-      }
-      if (!buyerName) {
-        nameEl.classList.add("invalid");
-        nameErrEl.textContent = "تکایە ناو دابنێ";
-        nameErrEl.style.display = "block";
-        if (!firstInvalid) firstInvalid = nameEl;
-      }
-      if (!buyerPhone || buyerPhone.length < 7) {
-        phoneEl.classList.add("invalid");
-        phoneErrEl.textContent = "تکایە ڕەقەم دابنێ";
-        phoneErrEl.style.display = "block";
-        if (!firstInvalid) firstInvalid = phoneEl;
-      }
+      if (!buyerAddress) { addrEl.classList.add("invalid"); addrErrEl.style.display = "block"; if (!firstInvalid) firstInvalid = addrEl; }
+      if (!buyerName) { nameEl.classList.add("invalid"); nameErrEl.style.display = "block"; if (!firstInvalid) firstInvalid = nameEl; }
+      if (!buyerPhone || buyerPhone.length < 7) { phoneEl.classList.add("invalid"); phoneErrEl.style.display = "block"; if (!firstInvalid) firstInvalid = phoneEl; }
 
-      if (firstInvalid) {
-        firstInvalid.focus();
-        firstInvalid.scrollIntoView({ behavior: "smooth", block: "center" });
-        return;
-      }
+      if (firstInvalid) { firstInvalid.focus(); firstInvalid.scrollIntoView({ behavior: "smooth", block: "center" }); return; }
       if (!entries.length) return setMsg("کەرەستەیەک هەڵبژێرە.", "err");
 
-      const itemText = entries.map(x => {
-        const unit = Number(x.p.price || 0);
-        return `${x.p.name} (${x.qty}) = ${(unit * x.qty).toLocaleString()} IQD`;
-      }).join(" || ");
+      const itemText = entries.map(x => `${x.p.name} (${x.qty}) = ${(Number(x.p.price || 0) * x.qty).toLocaleString()} IQD`).join(" || ");
       const total = entries.reduce((s, x) => s + Number(x.p.price || 0) * x.qty, 0);
       const totalText = `${total.toLocaleString()} IQD`;
       const nowFormatted = formatDateTimeLines(new Date());
@@ -1491,20 +1439,15 @@
       const orderPayload = {
         buyerUid: u.uid, buyerEmail: u.email || "",
         buyerName, buyerPhone, address: buyerAddress,
-        itemsText: itemText,
-        totalText,
-        item: `${itemText} (${totalText})`,
-        note,
-        createdAtFormatted: nowFormatted,
+        itemsText: itemText, totalText, item: `${itemText} (${totalText})`,
+        note, createdAtFormatted: nowFormatted,
         approved: false, approvedAtFormatted: "",
         delivered: false, deliveredAtFormatted: "",
         ownerMessage: ""
       };
 
       const submitBtn = document.getElementById("submitOrderBtn");
-      isSubmittingOrder = true;
-      submitBtn.disabled = true;
-
+      isSubmittingOrder = true; submitBtn.disabled = true;
       try {
         await addDoc(collection(db, "orders"), { ...orderPayload, createdAt: serverTimestamp() });
         closeOrderModal(); clearCart();
@@ -1513,12 +1456,8 @@
         document.getElementById("openMapLink").style.display = "none";
         subscribeCustomerOrders();
         setMsg("داواکارییەکەت بە سەرکەوتوویی نێردرا.");
-      } catch (e) {
-        setMsg("ناردنی داواکاری سەرکەوتوو نەبوو: " + e.message, "err");
-      } finally {
-        isSubmittingOrder = false;
-        submitBtn.disabled = false;
-      }
+      } catch (e) { setMsg("ناردنی داواکاری سەرکەوتوو نەبوو: " + e.message, "err"); }
+      finally { isSubmittingOrder = false; submitBtn.disabled = false; }
     };
 
     window.addProduct = async () => {
@@ -1545,11 +1484,7 @@
       if (!auth.currentUser || !isOwnerUser(auth.currentUser)) return;
       const text = (document.getElementById("msg-" + id)?.value || "").trim();
       const approvedAtFormatted = formatDateTimeLines(new Date());
-      await updateDoc(doc(db, "orders", id), {
-        approved: true,
-        approvedAtFormatted,
-        ownerMessage: text
-      });
+      await updateDoc(doc(db, "orders", id), { approved: true, approvedAtFormatted, ownerMessage: text });
       setMsg(text ? `پەسەند کرا (${approvedAtFormatted}) و مەسج نێردرا.` : `پەسەند کرا (${approvedAtFormatted}).`);
       await loadOrders();
     };
@@ -1557,20 +1492,15 @@
     window.markOrderDelivered = async (id) => {
       if (!auth.currentUser || !isOwnerUser(auth.currentUser)) return;
       const deliveredAtFormatted = formatDateTimeLines(new Date());
-      await updateDoc(doc(db, "orders", id), {
-        delivered: true,
-        deliveredAtFormatted
-      });
+      await updateDoc(doc(db, "orders", id), { delivered: true, deliveredAtFormatted });
       setMsg(`ڕادەست کرا (${deliveredAtFormatted}) و گواسترایەوە بۆ داواکارییە ڕادەستکراوەکان.`);
-      await loadOrders();
-      await loadDeliveredOrders();
+      await loadOrders(); await loadDeliveredOrders();
     };
 
     window.deleteOrder = async (id) => {
       if (!auth.currentUser || !isOwnerUser(auth.currentUser)) return;
       await deleteDoc(doc(db, "orders", id));
-      await loadOrders();
-      await loadDeliveredOrders();
+      await loadOrders(); await loadDeliveredOrders();
     };
 
     function buildOrderCardHtml(d, isDeliveredView) {
@@ -1582,20 +1512,12 @@
       const badge = o.delivered ? `<span class="badge ok">ڕادەست کرا</span>`
         : (o.approved ? `<span class="badge ok">پەسەندکراوە</span>` : `<span class="badge">چاوەڕوان</span>`);
       const createdDisp = getOrderCreatedDisplay(o);
-      const approvedHtml = o.approved && o.approvedAtFormatted
-        ? `<div class="order-line"><strong>پەسەندکرا لە:</strong> <span class="dt-box">${escapeHtml(o.approvedAtFormatted)}</span></div>`
-        : "";
-      const deliveredHtml = o.delivered && o.deliveredAtFormatted
-        ? `<div class="order-line"><strong>ڕادەستکرا لە:</strong> <span class="dt-box">${escapeHtml(o.deliveredAtFormatted)}</span></div>`
-        : "";
+      const approvedHtml = o.approved && o.approvedAtFormatted ? `<div class="order-line"><strong>پەسەندکرا لە:</strong> <span class="dt-box">${escapeHtml(o.approvedAtFormatted)}</span></div>` : "";
+      const deliveredHtml = o.delivered && o.deliveredAtFormatted ? `<div class="order-line"><strong>ڕادەستکرا لە:</strong> <span class="dt-box">${escapeHtml(o.deliveredAtFormatted)}</span></div>` : "";
       const noteHtml = o.note ? `<div class="order-line"><strong>٦. تێبینی:</strong> ${escapeHtml(o.note)}</div>` : "";
       const msgHtml = o.ownerMessage ? `<div class="msg ok" style="margin:0;">مەسجی بەڕێوەبەر: ${escapeHtml(o.ownerMessage)}</div>` : "";
       const actionsHtml = isDeliveredView
-        ? `
-          <div class="row">
-            <button class="danger" onclick="deleteOrder('${d.id}')">سڕینەوە</button>
-          </div>
-        `
+        ? `<div class="row"><button class="danger" onclick="deleteOrder('${d.id}')">سڕینەوە</button></div>`
         : `
           <input id="msg-${d.id}" value="" placeholder="مەسج بۆ کڕیار (ئارەزوومەندانە)..." />
           <div class="row">
@@ -1611,18 +1533,11 @@
             ${badge}
           </div>
           <div class="order-line"><strong>کاتی داواکردن:</strong> <span class="dt-box">${escapeHtml(createdDisp)}</span></div>
-          <div class="order-line">
-            <strong>٢. داواکراو:</strong>
-            ${renderItemsListHtml(itemsList)}
-          </div>
+          <div class="order-line"><strong>٢. داواکراو:</strong>${renderItemsListHtml(itemsList)}</div>
           <div class="order-line"><strong>٣. نرخی گشتی:</strong> <span class="price">${escapeHtml(totalText)}</span></div>
           <div class="order-line"><strong>٤. لۆکەیشن:</strong> ${addr}</div>
           <div class="order-line"><strong>٥. مۆبایل:</strong> ${escapeHtml(o.buyerPhone || "-")}</div>
-          ${noteHtml}
-          ${approvedHtml}
-          ${deliveredHtml}
-          ${msgHtml}
-          ${actionsHtml}
+          ${noteHtml}${approvedHtml}${deliveredHtml}${msgHtml}${actionsHtml}
         </div>`;
     }
 
@@ -1632,9 +1547,7 @@
       try {
         const snap = await getDocs(query(collection(db, "orders"), orderBy("createdAt", "desc")));
         const pendingDocs = snap.docs.filter(d => !d.data().delivered);
-        stack.innerHTML = pendingDocs.length
-          ? pendingDocs.map(d => buildOrderCardHtml(d, false)).join("")
-          : `<div class="muted">هیچ داواکارییەکی چاوەڕوان نییە.</div>`;
+        stack.innerHTML = pendingDocs.length ? pendingDocs.map(d => buildOrderCardHtml(d, false)).join("") : `<div class="muted">هیچ داواکارییەکی چاوەڕوان نییە.</div>`;
       } catch (e) { stack.innerHTML = `<div class="msg err">هەڵە: ${escapeHtml(e.message)}</div>`; }
     };
 
@@ -1644,9 +1557,7 @@
       try {
         const snap = await getDocs(query(collection(db, "orders"), orderBy("createdAt", "desc")));
         const deliveredDocs = snap.docs.filter(d => Boolean(d.data().delivered));
-        stack.innerHTML = deliveredDocs.length
-          ? deliveredDocs.map(d => buildOrderCardHtml(d, true)).join("")
-          : `<div class="muted">هیچ داواکارییەکی ڕادەستکراو نییە.</div>`;
+        stack.innerHTML = deliveredDocs.length ? deliveredDocs.map(d => buildOrderCardHtml(d, true)).join("") : `<div class="muted">هیچ داواکارییەکی ڕادەستکراو نییە.</div>`;
       } catch (e) { stack.innerHTML = `<div class="msg err">هەڵە: ${escapeHtml(e.message)}</div>`; }
     };
 
